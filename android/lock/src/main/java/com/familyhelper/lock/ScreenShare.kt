@@ -154,7 +154,7 @@ class ScreenShareService : Service() {
             val code = intent.getIntExtra("result", Activity.RESULT_CANCELED)
             require(code == Activity.RESULT_OK && data != null) { "Screen capture was not approved" }
             // Channel constant is the notification ID; the channel id comes from the notification builder.
-            startForeground(STARTING_NOTIFICATION_ID, startingNotification())
+            startForeground(ScreenShare.STARTING_NOTIFICATION_ID, startingNotification())
             projection = getSystemService(MediaProjectionManager::class.java).getMediaProjection(code, data) ?: error("Capture was refused")
             projection?.registerCallback(projectionCallback, main)
             session = UUID.randomUUID().toString()
