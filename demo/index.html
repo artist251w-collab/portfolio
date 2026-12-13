@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Family Helper — Interactive Demo</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="top">
+    <div>
+      <h1>Family Helper <span class="tag">interactive demo</span></h1>
+      <p class="sub">Two simulated phones. Fake family, fake data, nothing connects to a real device or Firebase.</p>
+    </div>
+    <div class="top-actions">
+      <button id="reset" class="ghost" type="button">Reset demo</button>
+    </div>
+  </header>
+
+  <div class="notice" role="note">
+    <strong>This is a prototype walkthrough, not the app.</strong>
+    Every permission prompt below is a mock-up of Android's real dialog. In the real app the system
+    owns that prompt; Family Helper can only ask for it. No screen, camera, microphone, SMS or location
+    data is captured here.
+  </div>
+
+  <main class="stage">
+    <!-- ELDER -->
+    <section class="device-wrap" aria-label="Elder phone simulation">
+      <div class="device-label">Elder phone · Device Owner kiosk</div>
+      <div class="device" id="elder">
+        <div class="status-bar"><span id="elder-clock">9:41</span><span class="dim">▮▮▮ 82%</span></div>
+
+        <div class="notif-stack" id="elder-notifs"></div>
+
+        <div class="kiosk" id="elder-screen">
+          <div class="kiosk-head">
+            <div class="avatar">A</div>
+            <div>
+              <div class="kiosk-title">Family Helper</div>
+              <div class="kiosk-sub">Managed by Anita</div>
+            </div>
+          </div>
+
+          <div class="pill ok" id="protection-pill">Protected by Family Helper</div>
+
+          <div class="preview-card">
+            <div class="preview-head">
+              <span>Phone screen (simulated)</span><span class="dim small" id="preview-note">local preview</span>
+            </div>
+            <canvas id="elder-canvas" width="248" height="150" aria-label="Simulated phone screen"></canvas>
+          </div>
+
+          <div class="block">
+            <div class="block-head">
+              <h3>Screen sharing</h3>
+              <span class="state" id="share-state">Not allowed</span>
+            </div>
+            <p class="hint" id="share-hint">Your family member cannot ask to view your screen.</p>
+            <div class="btn-row" id="share-actions"></div>
+          </div>
+
+          <div class="block">
+            <div class="block-head"><h3>Remote assistance</h3><span class="state" id="assist-state">Off</span></div>
+            <p class="hint">Requests always show a visible notice first. Nothing opens without your approval.</p>
+            <div class="btn-row" id="assist-actions"></div>
+          </div>
+
+          <div class="block">
+            <div class="block-head"><h3>Safety and location</h3><span class="state" id="loc-state">Off</span></div>
+            <div class="btn-row" id="loc-actions"></div>
+          </div>
+
+          <div class="block">
+            <div class="block-head"><h3>Lost-phone requests</h3><span class="state" id="lost-state">Off</span></div>
+            <div class="btn-row" id="lost-actions"></div>
+          </div>
+
+          <div class="block log-block">
+            <div class="block-head"><h3>Session log on this phone</h3></div>
+            <ul class="log" id="elder-log" aria-live="polite"></ul>
+          </div>
+        </div>
+
+        <div class="fingerprint">Home button · kiosk cannot be left without the Owner PIN</div>
+      </div>
+    </section>
+
+    <!-- OWNER -->
+    <section class="device-wrap" aria-label="Owner phone simulation">
+      <div class="device-label">Owner phone · family dashboard</div>
+      <div class="device owner">
+        <div class="status-bar"><span id="owner-clock">9:41</span><span class="dim">▮▮▮ 64%</span></div>
+        <div class="owner-screen">
+          <div class="owner-head">
+            <h2>Family Helper Owner</h2>
+            <div class="family-chip">Family 4d2a… · Anita's phone</div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3>Live screen</h3>
+              <span class="dot" id="live-dot"></span>
+            </div>
+            <div class="owner-canvas-wrap">
+              <canvas id="owner-canvas" width="300" height="182" aria-label="Live view from the elder phone"></canvas>
+              <div class="empty" id="owner-empty">No active session. Only the phone user can start one, after its own Android prompt.</div>
+            </div>
+            <p class="hint" id="frame-age">Waiting for a session.</p>
+            <div class="meta-row" id="session-meta"></div>
+            <div class="btn-row" id="owner-share-actions"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><h3>Find phone</h3><span class="state" id="loc-owner-state">Off</span></div>
+            <div class="mini-map" id="map">
+              <div class="map-grid"></div>
+              <div class="pin" id="map-pin">●</div>
+              <div class="map-caption" id="map-caption">Location sharing is off</div>
+            </div>
+            <div class="btn-row" id="owner-loc-actions"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><h3>Remote assistance</h3><span class="state" id="assist-owner-state">Off</span></div>
+            <div class="btn-row" id="owner-assist-actions"></div>
+            <p class="hint">The phone user must approve each request. Opening an app means Android accepted it, not that it was used.</p>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><h3>Lost phone</h3><span class="state" id="lost-owner-state">Not marked lost</span></div>
+            <div class="btn-row" id="owner-lost-actions"></div>
+            <p class="hint">Lock screen shows the contact number you enter. It is public by design.</p>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><h3>Session history</h3></div>
+            <ul class="log" id="owner-log" aria-live="polite"></ul>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <section class="legend">
+    <div class="legend-col">
+      <h2>What the demo shows honestly</h2>
+      <ul>
+        <li>Screen sharing needs a fresh Android capture approval for <em>every</em> session; cancelling starts nothing.</li>
+        <li>While sharing, a fixed notification with <strong>Stop</strong> and a red in-app banner stay visible.</li>
+        <li>The owner view is low-resolution snapshots with a “last frame N s ago” label, not smooth video.</li>
+        <li>Remote assistance shows a visible notice; the phone user can decline.</li>
+        <li>Location and lost-phone lock are separate consents, each with its own off switch.</li>
+      </ul>
+    </div>
+    <div class="legend-col">
+      <h2>Not in this build</h2>
+      <ul>
+        <li>Remote touch or typing, accessibility/keystroke capture.</li>
+        <li>Identification photos, microphone or camera access.</li>
+        <li>Anything that hides the app, its icon or its notifications.</li>
+        <li>Guaranteed instant delivery: locks, pushes and revocations can be delayed or fail.</li>
+        <li>App Store–grade security review, App Check, or rate limiting.</li>
+      </ul>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <span>Source and limitations: <code>SCREEN_SHARE_PHASE4.md</code>, <code>PHASE4_LOST_PHONE.md</code>.</span>
+    <span id="demo-clock" class="dim"></span>
+  </footer>
+
+  <!-- simulated Android dialog: body content is set by app.js for the current scenario -->
+  <div class="scrim" id="scrim" hidden>
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-title">
+      <div class="dlg-icon">▣</div>
+      <h2 id="dlg-title">Start recording or casting with Family Helper?</h2>
+      <p id="dlg-body">Your screen will be shown to Anita. Android shows its own indicator for the whole session.</p>
+      <div class="dlg-check">Android-owned prompt · this demo cannot skip it</div>
+      <p class="dlg-note">The real app cannot tap this dialog, remember it, or start capture without it.</p>
+      <div class="dlg-actions">
+        <button class="ghost" id="dlg-cancel" type="button">Cancel</button>
+        <button class="primary" id="dlg-start" type="button">Start now</button>
+      </div>
+      <div class="dlg-foot">Simulated system dialog · Family Helper cannot tap or bypass it</div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+
+</body>
+</html>

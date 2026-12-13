@@ -1,5 +1,7 @@
 # Family Phone Guard
 
+**Interactive demo:** open [`demo/index.html`](demo/index.html) (or run `python3 -m http.server` inside `demo/`) for a two-phone walkthrough of the consent steps. It is a self-contained simulation with fake data; it does not connect to Firebase or capture anything. See [demo/README.md](demo/README.md).
+
 For the Android Device Owner app-lock prototype, see [APP_LOCK_PHASE1.md](APP_LOCK_PHASE1.md); its remote-action extension is in [REMOTE_ASSIST_PHASE2.md](REMOTE_ASSIST_PHASE2.md), and location/SOS is in [LOCATION_SOS_PHASE3.md](LOCATION_SOS_PHASE3.md); the **partial** Phase 4 lost-phone prototype and missing features are documented in [PHASE4_LOST_PHONE.md](PHASE4_LOST_PHONE.md), and the view-only, per-session screen-sharing slice in [SCREEN_SHARE_PHASE4.md](SCREEN_SHARE_PHASE4.md). The separate, earlier screen-sharing prototype is documented in [FAMILY_HELPER.md](FAMILY_HELPER.md).
 
 A **prototype** of a consent-based family phone companion: an Android Device Owner kiosk, an iOS owner dashboard, and Firebase services. It is not yet a production security product, a medical alert system, or a substitute for emergency calling. Read the limitations before provisioning a real phone. The two Android apps compiled in GitHub Actions with non-working Firebase placeholders; they have not been tested on devices. iOS has not been built here.
