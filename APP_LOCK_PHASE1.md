@@ -68,6 +68,16 @@ firestore.rules               family membership, app-lock policy/status/request 
 2. Allow owner notifications on Android 13+. Sign in or create an email/password account. Tap **Create a family phone**. Use a distinct family for each elder device; the backend allows one elder UID per family. Select the family, choose apps and enter/confirm a six-digit PIN. Save the policy before provisioning. The owner app generates the family key on this owner installation.
 3. Keep the owner phone secure. Status is based on check-ins; the first value may say not paired until the elder phone completes setup. The app refreshes the owner's FCM token via WorkManager, but push delivery is not guaranteed. The backend stores one owner push token per family, so signing in from another owner app/device can replace the earlier token.
 
+## Choosing installed apps (owner catalog)
+
+The owner app now offers **Choose from installed apps** in addition to the six built-in entries. The phone publishes up to 60 ordinary launchable apps (package, display label) to `appCatalog/current`; the owner selects from that list and saves the policy, which is capped at 60 approved entries.
+
+- This is a convenience list, not an expansion of privileges. The same `safePackage` filter applies: Family Helper itself, Settings, system components, Play Store, package installers and permission controllers, home/app-drawer replacements and anything without a launchable activity are never added, and the owner app cannot approve them even if they appear in a list.
+- Saved labels are cosmetic. The phone re-resolves every approval against the installed package and the local Lock Task allowlist before it applies the policy, so an uninstalled or renamed app simply disappears.
+- Catalog contents are visible in Firestore to the paired owner and phone (not to anyone else); they are not encrypted, so app names can be seen by project administrators.
+- A slow or offline phone means a stale list. Refresh by opening Family Helper on the phone; deleting an app leaves a harmless stale entry until the next save.
+- The run-time limit of 60 is a practical bound for a readable kiosk list and for the Firestore rule; it is not a security guarantee.
+
 ## Build and host the elder APK; obtain the exact checksum
 
 1. In Android Studio use **Build → Generate Signed Bundle / APK → APK** for the `lock` module and sign it with a keystore you control. Keep the keystore and its passwords secure; use an appropriate release process. The build must contain the correct `android/lock/google-services.json` for `com.familyhelper.lock`. A debug APK can be used only for disposable tests (`./gradlew :lock:assembleDebug`); debug signing is not a release strategy.
