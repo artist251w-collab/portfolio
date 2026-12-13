@@ -1,0 +1,1 @@
+{"indexes": [], "fieldOverrides": [{"collectionGroup": "locationPings", "fieldPath": "expiresAt", "ttl": true, "indexes": []}]}

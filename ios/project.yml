@@ -1,0 +1,37 @@
+name: FamilyPhoneGuard
+options:
+  bundleIdPrefix: com.familyphoneguard
+  deploymentTarget:
+    iOS: '16.0'
+packages:
+  Firebase:
+    url: https://github.com/firebase/firebase-ios-sdk.git
+    from: 11.0.0
+targets:
+  FamilyPhoneGuard:
+    type: application
+    platform: iOS
+    sources:
+      - path: FamilyPhoneGuard
+        excludes:
+          - Info.plist
+          - FamilyPhoneGuard.entitlements
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.familyphoneguard.owner
+        SWIFT_VERSION: 5.0
+        CODE_SIGN_ENTITLEMENTS: FamilyPhoneGuard/FamilyPhoneGuard.entitlements
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: FamilyPhoneGuard/Info.plist
+        TARGETED_DEVICE_FAMILY: '1,2'
+    dependencies:
+      - package: Firebase
+        product: FirebaseAuth
+      - package: Firebase
+        product: FirebaseFirestore
+      - package: Firebase
+        product: FirebaseFunctions
+      - package: Firebase
+        product: FirebaseMessaging
+      - package: Firebase
+        product: FirebaseStorage

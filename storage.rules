@@ -1,0 +1,11 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function family(id) { return firestore.get(/databases/(default)/documents/families/$(id)).data; }
+    match /families/{id}/photos/{file} {
+      allow read: if request.auth != null && family(id).ownerUid == request.auth.uid;
+      allow create: if request.auth != null && family(id).elderUid == request.auth.uid && file.matches('[a-zA-Z0-9-]+[.]jpg') && request.resource.size < 5 * 1024 * 1024 && request.resource.contentType == 'image/jpeg';
+      allow update, delete: if false;
+    }
+  }
+}
