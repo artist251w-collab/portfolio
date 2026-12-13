@@ -1,0 +1,210 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function family(id) { return get(/databases/$(database)/documents/families/$(id)).data; }
+    function owner(id) { return signedIn() && family(id).ownerUid == request.auth.uid; }
+    function elder(id) { return signedIn() && family(id).elderUid == request.auth.uid; }
+    match /families/{id} {
+      allow read: if signedIn() && (resource.data.ownerUid == request.auth.uid || resource.data.elderUid == request.auth.uid);
+      // Membership and pairing are managed exclusively by trusted functions.
+      allow write: if false;
+      match /status/{doc} {
+        allow read: if owner(id) || elder(id);
+        allow write: if elder(id) && doc == 'current' && request.resource.data.keys().hasOnly(['battery', 'lastActive', 'online', 'deviceToken']) && request.resource.data.battery is int && request.resource.data.battery >= 0 && request.resource.data.battery <= 100 && request.resource.data.lastActive == request.time && request.resource.data.online is bool && request.resource.data.deviceToken is string;
+      }
+      match /events/{event} {
+        allow read: if owner(id) || elder(id);
+        allow create: if elder(id) && request.resource.data.keys().hasOnly(['type', 'message', 'createdAt', 'photoPath', 'latitude', 'longitude']) && request.resource.data.type in ['app_opened', 'blocked_attempt', 'wrong_pin', 'pin_cooldown', 'photo', 'sos', 'settings_change'] && request.resource.data.message is string && request.resource.data.message.size() <= 500 && request.resource.data.createdAt == request.time && (!('photoPath' in request.resource.data) || request.resource.data.photoPath.matches('families/' + id + '/photos/[a-zA-Z0-9-]+[.]jpg')) && (!('latitude' in request.resource.data) || request.resource.data.latitude is number) && (!('longitude' in request.resource.data) || request.resource.data.longitude is number);
+        allow update, delete: if false;
+      }
+      // Device Owner app-lock policy and status, independent of screen-sharing Helper.
+      match /appLock/{doc} {
+        allow read: if (owner(id) || elder(id)) && doc == 'policy';
+        allow create, update: if owner(id) && doc == 'policy'
+          && request.resource.data.keys().hasOnly(['approved', 'appCatalog', 'pinNonce', 'pinCiphertext', 'updatedAt'])
+          && request.resource.data.approved is list && request.resource.data.approved.size() <= 60
+          && (!('appCatalog' in request.resource.data) || (request.resource.data.appCatalog is list && request.resource.data.appCatalog.size() <= 60))
+          && request.resource.data.pinNonce is string && request.resource.data.pinNonce.size() <= 32
+          && request.resource.data.pinCiphertext is string && request.resource.data.pinCiphertext.size() <= 1024
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if false;
+      }
+      // Installed-app catalog reported by the phone so the owner can choose from real apps.
+      match /appCatalog/{doc} {
+        allow read: if (owner(id) || elder(id)) && doc == 'current';
+        allow create, update: if elder(id) && doc == 'current'
+          && request.resource.data.keys().hasOnly(['apps', 'updatedAt'])
+          && request.resource.data.apps is list && request.resource.data.apps.size() <= 60
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if false;
+      }
+      match /lockStatus/{doc} {
+        allow read: if (owner(id) || elder(id)) && doc == 'current';
+        allow create, update: if elder(id) && doc == 'current'
+          && request.resource.data.keys().hasOnly(['protected', 'lastSeen', 'deviceToken', 'manager'])
+          && request.resource.data.protected is bool && request.resource.data.lastSeen == request.time
+          && request.resource.data.deviceToken is string && request.resource.data.deviceToken.size() <= 4096
+          && request.resource.data.manager is string && request.resource.data.manager.size() <= 80;
+        allow delete: if false;
+      }
+      // Only the callable can change desired lost state. The paired device controls local consent.
+      match /lostMode/{doc} {
+        allow read: if (owner(id) || elder(id)) && doc == 'current';
+        allow write: if false;
+      }
+      match /lostConsent/{doc} {
+        allow read: if (owner(id) || elder(id)) && doc == 'current';
+        allow create, update: if elder(id) && doc == 'current'
+          && request.resource.data.keys().hasOnly(['enabled', 'epoch', 'updatedAt'])
+          && request.resource.data.enabled is bool && request.resource.data.epoch is string
+          && request.resource.data.epoch.size() <= 36 && request.resource.data.updatedAt == request.time;
+        allow delete: if false;
+      }
+      match /lostApplied/{doc} {
+        allow read: if (owner(id) || elder(id)) && doc == 'current';
+        allow create, update: if elder(id) && doc == 'current'
+          && request.resource.data.keys().hasOnly(['requestId', 'applied', 'detail', 'updatedAt'])
+          && request.resource.data.requestId is string && request.resource.data.requestId.size() <= 32
+          && request.resource.data.applied is bool && request.resource.data.detail is string
+          && request.resource.data.detail.size() <= 300 && request.resource.data.updatedAt == request.time;
+        allow delete: if false;
+      }
+      // Precise location and SOS payloads are encrypted on the phone. Metadata is not encrypted.
+      match /locationPings/{ping} {
+        allow read: if owner(id) || elder(id);
+        // Only the authenticated callable writes pings and assigns expiry on the server.
+        allow create, update: if false;
+        allow delete: if elder(id);
+      }
+      match /sosAlerts/{alertId} {
+        allow read: if owner(id) || elder(id);
+        allow create: if elder(id) && request.resource.data.keys().hasOnly(['kind', 'nonce', 'ciphertext', 'createdAt'])
+          && request.resource.data.kind == 'sos' && request.resource.data.nonce is string && request.resource.data.nonce.size() <= 32
+          && request.resource.data.ciphertext is string && request.resource.data.ciphertext.size() <= 4096 && request.resource.data.createdAt == request.time;
+        allow update, delete: if false;
+      }
+      match /sosFixes/{alertId} {
+        allow read: if owner(id) || elder(id);
+        allow create: if elder(id) && request.resource.data.keys().hasOnly(['nonce', 'ciphertext', 'createdAt'])
+          && request.resource.data.nonce is string && request.resource.data.nonce.size() <= 32
+          && request.resource.data.ciphertext is string && request.resource.data.ciphertext.size() <= 4096 && request.resource.data.createdAt == request.time;
+        allow update, delete: if false;
+      }
+      match /locationStatus/{doc} {
+        allow read: if (owner(id) || elder(id)) && doc == 'current';
+        allow create, update: if elder(id) && doc == 'current'
+          && request.resource.data.keys().hasOnly(['enabled', 'epoch', 'lastSeen']) && request.resource.data.enabled is bool
+          && request.resource.data.epoch is string && request.resource.data.epoch.size() <= 36 && request.resource.data.lastSeen == request.time;
+        allow delete: if false;
+      }
+      match /locateRequests/{requestId} {
+        allow read: if owner(id) || elder(id);
+        allow create, delete: if false;
+        allow update: if elder(id) && resource.data.state == 'queued'
+          && request.resource.data.state in ['completed', 'failed', 'declined', 'expired']
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state', 'finishedAt', 'detail'])
+          && request.resource.data.finishedAt == request.time && request.resource.data.detail is string && request.resource.data.detail.size() <= 300;
+      }
+      // Remote actions are created only by the authenticated callable function.
+      match /assistCommands/{commandId} {
+        allow read: if owner(id) || elder(id);
+        allow create, delete: if false;
+        allow update: if elder(id) && (
+          (resource.data.state == 'queued' && request.resource.data.state == 'claimed'
+            && request.time < resource.data.expiresAt
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state', 'claimedAt'])
+            && request.resource.data.claimedAt == request.time)
+          || (resource.data.state == 'queued' && request.resource.data.state in ['declined', 'expired']
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state', 'finishedAt', 'detail'])
+            && request.resource.data.finishedAt == request.time && request.resource.data.detail is string && request.resource.data.detail.size() <= 300)
+          || (resource.data.state == 'claimed' && request.resource.data.state == 'executing'
+            && request.time < resource.data.expiresAt
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state', 'startedAt'])
+            && request.resource.data.startedAt == request.time)
+          || (resource.data.state in ['claimed', 'executing'] && request.resource.data.state in ['completed', 'failed', 'declined', 'expired', 'unsupported']
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state', 'finishedAt', 'detail'])
+            && request.resource.data.finishedAt == request.time && request.resource.data.detail is string && request.resource.data.detail.size() <= 300)
+        );
+      }
+      match /assistStatus/{doc} {
+        allow read: if (owner(id) || elder(id)) && doc == 'current';
+        allow create, update: if elder(id) && doc == 'current'
+          && request.resource.data.keys().hasOnly(['enabled', 'deviceLocked', 'ringing', 'epoch', 'updatedAt'])
+          && request.resource.data.enabled is bool && request.resource.data.deviceLocked is bool
+          && request.resource.data.ringing is bool && request.resource.data.epoch is string && request.resource.data.epoch.size() <= 36 && request.resource.data.updatedAt == request.time;
+        allow delete: if false;
+      }
+      match /lockRequests/{requestId} {
+        allow read: if owner(id) || elder(id);
+        allow create: if elder(id) && request.resource.data.keys().hasOnly(['decision', 'createdAt'])
+          && request.resource.data.decision == 'pending' && request.resource.data.createdAt == request.time;
+        allow update: if owner(id) && resource.data.decision == 'pending'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['decision', 'resolvedAt'])
+          && request.resource.data.decision in ['approved', 'denied'] && request.resource.data.resolvedAt == request.time;
+        allow delete: if false;
+      }
+      // Family Helper only writes encrypted frames and commands. Metadata remains visible.
+      match /helper/{doc} {
+        allow read: if (owner(id) || elder(id)) && doc == 'current';
+        allow create, update: if elder(id) && doc == 'current'
+          && request.resource.data.keys().hasOnly(['active', 'sessionId', 'nonce', 'ciphertext', 'updatedAt'])
+          && request.resource.data.active is bool
+          && request.resource.data.sessionId is string && request.resource.data.sessionId.matches('[a-f0-9-]{36}')
+          && request.resource.data.nonce is string && request.resource.data.nonce.size() <= 32
+          && request.resource.data.ciphertext is string && request.resource.data.ciphertext.size() <= 700000
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if false;
+      }
+      match /helperCommands/{command} {
+        allow read: if owner(id) || elder(id);
+        allow create: if owner(id)
+          && request.resource.data.keys().hasOnly(['sessionId', 'nonce', 'ciphertext', 'createdAt'])
+          && request.resource.data.sessionId is string && request.resource.data.sessionId.matches('[a-f0-9-]{36}')
+          && request.resource.data.nonce is string && request.resource.data.nonce.size() <= 32
+          && request.resource.data.ciphertext is string && request.resource.data.ciphertext.size() <= 8192
+          && request.resource.data.createdAt == request.time;
+        allow update, delete: if false;
+      }
+      // Phase 4 screen sharing. The paired phone records local consent; sessions and frames are
+      // written only by trusted functions or the consented phone itself.
+      match /screenConsent/{doc} {
+        allow read: if (owner(id) || elder(id)) && doc == 'current';
+        allow create, update: if elder(id) && doc == 'current'
+          && request.resource.data.keys().hasOnly(['enabled', 'epoch', 'updatedAt'])
+          && request.resource.data.enabled is bool && request.resource.data.epoch is string
+          && request.resource.data.epoch.size() <= 36 && request.resource.data.updatedAt == request.time;
+        allow delete: if false;
+      }
+      match /screenEvents/{event} {
+        allow read: if owner(id) || elder(id);
+        allow create: if elder(id) && request.resource.data.keys().hasOnly(['type', 'message', 'createdAt'])
+          && request.resource.data.type in ['consent_on', 'consent_off', 'started', 'stopped', 'denied', 'error', 'ended']
+          && request.resource.data.message is string && request.resource.data.message.size() <= 300
+          && request.resource.data.createdAt == request.time;
+        allow update, delete: if false;
+      }
+      // Only callables create or end a session and stamp the consent epoch; the phone can only read it.
+      match /screenSession/{doc} {
+        allow read: if (owner(id) || elder(id)) && doc == 'current';
+        allow write: if false;
+      }
+      // A single overwritten encrypted frame; never a stored history of screens.
+      match /screenFrame/{doc} {
+        allow read: if (owner(id) || elder(id)) && doc == 'current';
+        allow create, update: if elder(id) && doc == 'current'
+          && request.resource.data.keys().hasOnly(['sessionId', 'nonce', 'ciphertext', 'createdAt'])
+          && request.resource.data.sessionId is string && request.resource.data.sessionId.matches('[a-f0-9-]{36}')
+          && request.resource.data.nonce is string && request.resource.data.nonce.size() <= 32
+          && request.resource.data.ciphertext is string && request.resource.data.ciphertext.size() <= 400000
+          && request.resource.data.createdAt == request.time;
+        allow delete: if elder(id);
+      }
+      match /commands/{command} {
+        allow read: if owner(id) || elder(id);
+        allow update: if elder(id) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['completedAt']) && request.resource.data.completedAt == request.time && !('completedAt' in resource.data);
+        allow create, delete: if false;
+      }
+    }
+  }
+}

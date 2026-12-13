@@ -1,0 +1,127 @@
+name: Build Family Helper test APKs
+
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  push:
+    branches:
+      - arena/f803f487-portfolio
+    paths-ignore:
+      - '**.md'
+
+permissions:
+  contents: read
+
+jobs:
+  demo-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install jsdom for the demo test
+        run: npm install --no-save --no-package-lock jsdom@24
+      - name: Run source boundaries and demo UI tests
+        run: node --test tests/*.test.mjs
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Check Android SDK
+        run: |
+          set -eu
+          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          if [ -z "$SDK_DIR" ] || [ ! -d "$SDK_DIR" ]; then
+            echo '::error::Android SDK is not available on the runner.'
+            exit 1
+          fi
+          if [ ! -f "$SDK_DIR/platforms/android-35/android.jar" ]; then
+            SDKMANAGER="$SDK_DIR/cmdline-tools/latest/bin/sdkmanager"
+            if [ ! -x "$SDKMANAGER" ]; then
+              echo '::error::Android SDK Manager is not available on the runner.'
+              exit 1
+            fi
+            "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" || {
+              echo '::error::Could not install the required Android SDK platform.'
+              exit 1
+            }
+          fi
+      - name: Supply and validate Firebase app configuration
+        env:
+          LOCK_CONFIG: ${{ secrets.FIREBASE_LOCK_GOOGLE_SERVICES_JSON }}
+          OWNER_CONFIG: ${{ secrets.FIREBASE_OWNER_GOOGLE_SERVICES_JSON }}
+        run: |
+          set -eu
+          if [ -z "$LOCK_CONFIG" ] && [ -z "$OWNER_CONFIG" ]; then
+            echo 'Compiling with non-working placeholder settings; no APK will be published.'
+            echo 'BUILD_CONFIGURATION=compile-only' >> "$GITHUB_ENV"
+            python3 - <<'PYCONFIG'
+          import json
+          for module, package in [('lock', 'com.familyhelper.lock'), ('owner', 'com.familyhelper.owner')]:
+              data = {
+                  'project_info': {'project_number': '123456789012', 'project_id': 'compile-only-placeholder', 'storage_bucket': 'compile-only-placeholder.invalid'},
+                  'client': [{'client_info': {'mobilesdk_app_id': '1:123456789012:android:0000000000000000', 'android_client_info': {'package_name': package}}, 'oauth_client': [], 'api_key': [{'current_key': 'NON_WORKING_BUILD_PLACEHOLDER'}], 'services': {'appinvite_service': {'other_platform_oauth_client': []}}}],
+                  'configuration_version': '1'
+              }
+              with open('android/' + module + '/google-services.json', 'w', encoding='utf-8') as f:
+                  json.dump(data, f)
+          PYCONFIG
+          elif [ -z "$LOCK_CONFIG" ] || [ -z "$OWNER_CONFIG" ]; then
+            echo 'Both Firebase configuration files are required. No APK will be published.' >&2
+            exit 1
+          else
+            echo 'BUILD_CONFIGURATION=firebase' >> "$GITHUB_ENV"
+            printf '%s' "$LOCK_CONFIG" > android/lock/google-services.json
+            printf '%s' "$OWNER_CONFIG" > android/owner/google-services.json
+          fi
+          python3 - <<'PY'
+          import json
+          import sys
+          files = [('android/lock/google-services.json', 'com.familyhelper.lock'), ('android/owner/google-services.json', 'com.familyhelper.owner')]
+          projects = []
+          try:
+              for path, package in files:
+                  with open(path, encoding='utf-8') as f:
+                      data = json.load(f)
+                  packages = [client.get('client_info', {}).get('android_client_info', {}).get('package_name') for client in data.get('client', [])]
+                  if package not in packages:
+                      raise ValueError('Each Firebase JSON must match its Android application ID.')
+                  projects.append(data['project_info']['project_id'])
+              if not projects[0] or projects[0] != projects[1]:
+                  raise ValueError('Both Firebase configurations must belong to the same project.')
+          except (ValueError, KeyError, OSError, TypeError):
+              print('Invalid Firebase configuration or app/project mismatch; see build instructions.', file=sys.stderr)
+              sys.exit(1)
+          PY
+      - name: Build debug APKs
+        working-directory: android
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon --refresh-dependencies :lock:assembleDebug :owner:assembleDebug 2>&1 | tee "$RUNNER_TEMP/family-helper-build.log" || {
+            if [ "$BUILD_CONFIGURATION" = 'compile-only' ]; then
+              grep -E '(^e: | error: |^\* What went wrong:|^> |^FAILURE:|Could not (GET|HEAD|resolve)|Read timed out|Connect timed out)' "$RUNNER_TEMP/family-helper-build.log" | tail -n 16 | while IFS= read -r line; do
+                printf '::error::%s\n' "$line"
+              done || true
+            fi
+            exit 1
+          }
+      - name: Upload debug APKs
+        if: env.BUILD_CONFIGURATION == 'firebase'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Family-Helper-test-APKs
+          path: |
+            android/lock/build/outputs/apk/debug/lock-debug.apk
+            android/owner/build/outputs/apk/debug/owner-debug.apk
+          if-no-files-found: error
+          retention-days: 7
