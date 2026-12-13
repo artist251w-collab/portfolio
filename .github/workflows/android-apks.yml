@@ -47,19 +47,20 @@ jobs:
           OWNER_CONFIG: ${{ secrets.FIREBASE_OWNER_GOOGLE_SERVICES_JSON }}
         run: |
           set -eu
+          MODE=placeholder
           if [ -n "$LOCK_CONFIG" ] && [ -n "$OWNER_CONFIG" ]; then
-            echo 'BUILD_CONFIGURATION=firebase' >> "$GITHUB_ENV"
-            printf '%s' "$LOCK_CONFIG" > android/lock/google-services.json
-            printf '%s' "$OWNER_CONFIG" > android/owner/google-services.json
+            MODE=firebase
           elif [ -n "$LOCK_CONFIG" ] || [ -n "$OWNER_CONFIG" ]; then
             echo '::warning::Only one Firebase configuration file is configured; using non-working placeholders.'
-            echo 'BUILD_CONFIGURATION=placeholder' >> "$GITHUB_ENV"
           else
             echo 'No Firebase configuration secrets are set; building with clearly labelled non-working placeholder settings.'
             echo '::notice::The APKs from this run cannot open Firebase features. Add both repository secrets to build a usable APK, then re-run.'
-            echo 'BUILD_CONFIGURATION=placeholder' >> "$GITHUB_ENV"
           fi
-          if [ "${BUILD_CONFIGURATION}" = 'placeholder' ]; then
+          echo "BUILD_CONFIGURATION=$MODE" >> "$GITHUB_ENV"
+          if [ "$MODE" = 'firebase' ]; then
+            printf '%s' "$LOCK_CONFIG" > android/lock/google-services.json
+            printf '%s' "$OWNER_CONFIG" > android/owner/google-services.json
+          else
             python3 - <<'PYCONFIG'
           import json
           for module, package in [('lock', 'com.familyhelper.lock'), ('owner', 'com.familyhelper.owner')]:
