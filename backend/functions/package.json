@@ -1,0 +1,9 @@
+{
+  "name": "family-phone-guard-functions",
+  "private": true,
+  "engines": { "node": "20" },
+  "main": "lib/index.js",
+  "scripts": { "build": "tsc", "lint": "tsc --noEmit", "test": "npm run build && node --test test/*.test.cjs" },
+  "dependencies": { "firebase-admin": "^12.7.0", "firebase-functions": "^6.3.0" },
+  "devDependencies": { "typescript": "^5.7.2" }
+}
