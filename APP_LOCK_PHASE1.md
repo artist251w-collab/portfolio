@@ -121,3 +121,15 @@ The DPC component and Android extra names must match exactly. The extras bundle 
 ## Local verification
 
 `cd backend/functions && npm ci && npm run build` checks backend TypeScript. Both Android apps were compiled in GitHub Actions using non-working Firebase placeholders; the resulting APKs were not published. `node --test tests/helper-protocol.test.mjs` exercises an independent Node implementation of the AES-GCM/PBKDF2 protocol, not the native Kotlin apps. A build with the real Firebase configuration, Firebase emulator authorization tests, QR provisioning and real-device kiosk/notification tests are still required.
+
+## Full app control (installed-app inventory)
+
+The owner can allow or block **every app the phone reports as installed**, not only the preset shortcuts.
+
+- **What the phone sends:** a directory of launcher apps it can open — display label, package name, and a system-app flag, capped at 300 entries. It is written to `families/<id>/appInventory/current` and overwritten on each policy sync. App data, message and photo contents, accounts, usage and notifications are **not** read or sent.
+- **Consent:** the elder sees a separate checkbox during setup ("I agree that the list of installed app names on this phone is shared…"). Clearing that checkbox stops the inventory from being published; the phone then keeps only the preset allowlist.
+- **How blocking works:** the allowlist stays in `appLock/policy.approved`, using a preset id (`whatsapp`) or `pkg:<package name>`. Blocked packages are removed from `setLockTaskPackages`, so they cannot be opened outside owner maintenance. The existing wake-up push refreshes the phone.
+- **Deliberately reserved:** Android Settings, the Play Store, the package installer, the permission controller, the default home app and this app itself are never offered for blocking. Blocking those would break repair paths and weaken the kiosk.
+- **Not included:** reading data inside other apps, notification or clipboard access, remote tapping, background camera or microphone capture, and hidden app icons. Full app control changes which apps open — nothing more.
+
+Because only the preset ids are validated by the backend today, `appLock/policy` writes from the owner app keep working unchanged; the owner app writes the list and the existing `wakeLockPolicy` function wakes the phone.
