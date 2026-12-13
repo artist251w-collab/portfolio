@@ -94,9 +94,9 @@ jobs:
         working-directory: android
         run: |
           set -o pipefail
-          ./gradlew --no-daemon :lock:assembleDebug :owner:assembleDebug 2>&1 | tee "$RUNNER_TEMP/family-helper-build.log" || {
+          ./gradlew --no-daemon --refresh-dependencies :lock:assembleDebug :owner:assembleDebug 2>&1 | tee "$RUNNER_TEMP/family-helper-build.log" || {
             if [ "$BUILD_CONFIGURATION" = 'compile-only' ]; then
-              grep -E '(^e: | error: |^\* What went wrong:|^> |^FAILURE:)' "$RUNNER_TEMP/family-helper-build.log" | tail -n 12 | while IFS= read -r line; do
+              grep -E '(^e: | error: |^\* What went wrong:|^> |^FAILURE:|Could not (GET|HEAD|resolve)|Read timed out|Connect timed out)' "$RUNNER_TEMP/family-helper-build.log" | tail -n 16 | while IFS= read -r line; do
                 printf '::error::%s\n' "$line"
               done || true
             fi
