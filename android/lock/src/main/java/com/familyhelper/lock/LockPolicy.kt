@@ -8,7 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
-import android.media.MediaStore
+import android.provider.MediaStore
 import android.os.UserManager
 import android.util.Base64
 import androidx.security.crypto.EncryptedSharedPreferences
