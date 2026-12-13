@@ -20,8 +20,25 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Check Android SDK
+        run: |
+          set -eu
+          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          if [ -z "$SDK_DIR" ] || [ ! -d "$SDK_DIR" ]; then
+            echo '::error::Android SDK is not available on the runner.'
+            exit 1
+          fi
+          if [ ! -f "$SDK_DIR/platforms/android-35/android.jar" ]; then
+            SDKMANAGER="$SDK_DIR/cmdline-tools/latest/bin/sdkmanager"
+            if [ ! -x "$SDKMANAGER" ]; then
+              echo '::error::Android SDK Manager is not available on the runner.'
+              exit 1
+            fi
+            "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" || {
+              echo '::error::Could not install the required Android SDK platform.'
+              exit 1
+            }
+          fi
       - name: Supply and validate Firebase app configuration
         env:
           LOCK_CONFIG: ${{ secrets.FIREBASE_LOCK_GOOGLE_SERVICES_JSON }}
@@ -71,7 +88,16 @@ jobs:
           PY
       - name: Build debug APKs
         working-directory: android
-        run: ./gradlew --no-daemon :lock:assembleDebug :owner:assembleDebug
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon :lock:assembleDebug :owner:assembleDebug 2>&1 | tee "$RUNNER_TEMP/family-helper-build.log" || {
+            if [ "$BUILD_CONFIGURATION" = 'compile-only' ]; then
+              grep -E '(^e: | error: |^\* What went wrong:|^> |^FAILURE:)' "$RUNNER_TEMP/family-helper-build.log" | tail -n 12 | while IFS= read -r line; do
+                printf '::error::%s\n' "$line"
+              done || true
+            fi
+            exit 1
+          }
       - name: Upload debug APKs
         if: env.BUILD_CONFIGURATION == 'firebase'
         uses: actions/upload-artifact@v4
