@@ -1,192 +1,440 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Family Helper — Interactive Demo</title>
-  <link rel="stylesheet" href="styles.css" />
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="color-scheme" content="dark" />
+<title>Family Helper — Cyber Command Center (demo)</title>
+<link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <header class="top">
-    <div>
-      <h1>Family Helper <span class="tag">interactive demo</span></h1>
-      <p class="sub">Two simulated phones. Fake family, fake data, nothing connects to a real device or Firebase.</p>
-    </div>
-    <div class="top-actions">
-      <button id="reset" class="ghost" type="button">Reset demo</button>
-    </div>
-  </header>
+<a class="skip-link" href="#main">Skip to content</a>
 
-  <div class="notice" role="note">
-    <strong>This is a prototype walkthrough, not the app.</strong>
-    Every permission prompt below is a mock-up of Android's real dialog. In the real app the system
-    owns that prompt; Family Helper can only ask for it. No screen, camera, microphone, SMS or location
-    data is captured here.
+<canvas id="bg" aria-hidden="true"></canvas>
+<div class="scanlines" aria-hidden="true"></div>
+
+<!-- ───────────────────────── boot ───────────────────────── -->
+<div id="boot" class="boot" role="status" aria-live="polite">
+  <div class="boot-inner">
+    <div class="boot-grid" aria-hidden="true"></div>
+    <div class="boot-logo" aria-hidden="true">
+      <svg viewBox="0 0 120 120" width="112" height="112">
+        <defs>
+          <linearGradient id="lg" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#00FF41" /><stop offset="1" stop-color="#39FF14" stop-opacity=".25" />
+          </linearGradient>
+        </defs>
+        <polygon points="60,6 106,33 106,87 60,114 14,87 14,33" fill="none" stroke="url(#lg)" stroke-width="2" />
+        <polygon points="60,20 94,40 94,80 60,100 26,80 26,40" fill="none" stroke="#00FF41" stroke-opacity=".35" stroke-width="1" />
+        <text x="60" y="70" text-anchor="middle" font-family="ui-monospace, monospace" font-size="30" fill="#00FF41" letter-spacing="2">FH</text>
+      </svg>
+    </div>
+    <p class="boot-line" id="boot-line">initialising local demo console…</p>
+    <div class="boot-bar"><div class="boot-fill" id="boot-fill"></div></div>
+    <p class="boot-meta">simulation only · no network · no device access</p>
+    <button id="boot-skip" class="btn ghost small" type="button">Skip intro</button>
   </div>
+</div>
 
-  <main class="stage">
-    <!-- ELDER -->
-    <section class="device-wrap" aria-label="Elder phone simulation">
-      <div class="device-label">Elder phone · Device Owner kiosk</div>
-      <div class="device" id="elder">
-        <div class="status-bar"><span id="elder-clock">9:41</span><span class="dim">▮▮▮ 82%</span></div>
+<!-- ───────────────────────── shell ───────────────────────── -->
+<div class="shell">
+  <aside class="sidebar" id="sidebar" aria-label="Primary">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">FH</span>
+      <span class="brand-text"><strong>FAMILY HELPER</strong><small>consent console</small></span>
+    </div>
+    <nav class="nav" id="nav">
+      <button class="nav-item" data-section="command" aria-current="page"><span class="ico" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M10 2l7 4v8l-7 4-7-4V6z" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="10" cy="10" r="2.4" fill="currentColor"/></svg></span>Command Center</button>
+      <button class="nav-item" data-section="dashboard"><span class="ico" aria-hidden="true"><svg viewBox="0 0 20 20"><rect x="3" y="3" width="6" height="6" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="11" y="3" width="6" height="6" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="3" y="11" width="6" height="6" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="11" y="11" width="6" height="6" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></span>Dashboard</button>
+      <button class="nav-item" data-section="terminal"><span class="ico" aria-hidden="true"><svg viewBox="0 0 20 20"><rect x="2.5" y="4" width="15" height="12" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M6 8.5l2.5 2L6 12.5M10.5 13h4" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></span>Terminal</button>
+      <button class="nav-item" data-section="tools"><span class="ico" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M11 3l6 6-2 2-6-6zM4 16l5-5-2-2-5 5z" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></span>Security Tools</button>
+      <button class="nav-item" data-section="network"><span class="ico" aria-hidden="true"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M3 10h14M10 3c2.6 2.2 2.6 11.8 0 14M10 3c-2.6 2.2-2.6 11.8 0 14" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></span>Network Monitor</button>
+      <button class="nav-item" data-section="system"><span class="ico" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M3 13l3-4 3 3 4-6 4 5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M3 17h14" stroke="currentColor" stroke-width="1.2"/></svg></span>System Monitor</button>
+      <button class="nav-item" data-section="devices"><span class="ico" aria-hidden="true"><svg viewBox="0 0 20 20"><rect x="6" y="2.5" width="8" height="15" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M9 15.2h2" stroke="currentColor" stroke-width="1.4"/></svg></span>Device Manager</button>
+      <button class="nav-item" data-section="logs"><span class="ico" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M4 3.5h9l3 3v10H4z" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M6.5 8h7M6.5 11h7M6.5 14h4" stroke="currentColor" stroke-width="1.2"/></svg></span>Activity Logs</button>
+      <button class="nav-item" data-section="settings"><span class="ico" aria-hidden="true"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="2.6" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M15.3 4.7l-1.4 1.4M6.1 13.9l-1.4 1.4" stroke="currentColor" stroke-width="1.3"/></svg></span>Settings</button>
+      <button class="nav-item" data-section="about"><span class="ico" aria-hidden="true"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M10 9v5" stroke="currentColor" stroke-width="1.6"/><circle cx="10" cy="6.4" r="1" fill="currentColor"/></svg></span>About</button>
+    </nav>
+    <div class="side-foot">
+      <div class="side-status"><span class="dot"></span><span id="side-mode">OFFLINE DEMO</span></div>
+      <p class="tiny">No network requests. Nothing is captured.</p>
+      <button id="side-reset" class="btn ghost tiny-btn" type="button">Reset demo</button>
+    </div>
+  </aside>
 
-        <div class="notif-stack" id="elder-notifs"></div>
+  <div class="content">
+    <header class="topbar">
+      <button class="menu-btn" id="menu-btn" type="button" aria-expanded="false" aria-controls="sidebar" aria-label="Open navigation">
+        <span></span><span></span><span></span>
+      </button>
+      <div class="topbar-title">
+        <span class="kicker" id="view-kicker">command center</span>
+        <h1 id="view-title">CYBER COMMAND CENTER</h1>
+      </div>
+      <div class="topbar-right">
+        <span class="chip" id="chip-session"><span class="dot"></span>No active session</span>
+        <span class="chip mono" id="clock">--:--:--</span>
+      </div>
+    </header>
 
-        <div class="kiosk" id="elder-screen">
-          <div class="kiosk-head">
-            <div class="avatar">A</div>
-            <div>
-              <div class="kiosk-title">Family Helper</div>
-              <div class="kiosk-sub">Managed by Anita</div>
-            </div>
-          </div>
+    <main id="main" tabindex="-1">
 
-          <div class="pill ok" id="protection-pill">Protected by Family Helper</div>
-
-          <div class="preview-card">
-            <div class="preview-head">
-              <span>Phone screen (simulated)</span><span class="dim small" id="preview-note">local preview</span>
-            </div>
-            <canvas id="elder-canvas" width="248" height="150" aria-label="Simulated phone screen"></canvas>
-          </div>
-
-          <div class="block">
-            <div class="block-head">
-              <h3>Screen sharing</h3>
-              <span class="state" id="share-state">Not allowed</span>
-            </div>
-            <p class="hint" id="share-hint">Your family member cannot ask to view your screen.</p>
-            <div class="btn-row" id="share-actions"></div>
-          </div>
-
-          <div class="block">
-            <div class="block-head"><h3>Remote assistance</h3><span class="state" id="assist-state">Off</span></div>
-            <p class="hint">Requests always show a visible notice first. Nothing opens without your approval.</p>
-            <div class="btn-row" id="assist-actions"></div>
-          </div>
-
-          <div class="block">
-            <div class="block-head"><h3>Safety and location</h3><span class="state" id="loc-state">Off</span></div>
-            <div class="btn-row" id="loc-actions"></div>
-          </div>
-
-          <div class="block">
-            <div class="block-head"><h3>Lost-phone requests</h3><span class="state" id="lost-state">Off</span></div>
-            <div class="btn-row" id="lost-actions"></div>
-          </div>
-
-          <div class="block log-block">
-            <div class="block-head"><h3>Session log on this phone</h3></div>
-            <ul class="log" id="elder-log" aria-live="polite"></ul>
-          </div>
+      <!-- ───────── COMMAND CENTER ───────── -->
+      <section class="view" id="view-command" aria-labelledby="view-title">
+        <div class="stat-strip" id="stat-strip">
+          <div class="stat glass"><span class="stat-k">Sessions</span><span class="stat-v" id="stat-sessions">0</span><span class="stat-u">started this demo</span></div>
+          <div class="stat glass"><span class="stat-k">Frames</span><span class="stat-v" id="stat-frames">0</span><span class="stat-u">relayed while live</span></div>
+          <div class="stat glass"><span class="stat-k">Denials</span><span class="stat-v warn" id="stat-denials">0</span><span class="stat-u">capture prompts cancelled</span></div>
+          <div class="stat glass"><span class="stat-k">Consent</span><span class="stat-v" id="stat-consents">0/4</span><span class="stat-u">channels allowed</span></div>
+          <div class="stat glass"><span class="stat-k">Uptime</span><span class="stat-v mono" id="stat-uptime">0s</span><span class="stat-u">this page</span></div>
         </div>
 
-        <div class="fingerprint">Home button · kiosk cannot be left without the Owner PIN</div>
-      </div>
-    </section>
-
-    <!-- OWNER -->
-    <section class="device-wrap" aria-label="Owner phone simulation">
-      <div class="device-label">Owner phone · family dashboard</div>
-      <div class="device owner">
-        <div class="status-bar"><span id="owner-clock">9:41</span><span class="dim">▮▮▮ 64%</span></div>
-        <div class="owner-screen">
-          <div class="owner-head">
-            <h2>Family Helper Owner</h2>
-            <div class="family-chip">Family 4d2a… · Anita's phone</div>
-          </div>
-
-          <div class="card">
-            <div class="card-head">
-              <h3>Live screen</h3>
-              <span class="dot" id="live-dot"></span>
+        <div class="command-grid">
+          <div class="panel glass col-phones">
+            <div class="panel-head">
+              <h2>Device bridge</h2>
+              <span class="tag">simulated hardware</span>
             </div>
-            <div class="owner-canvas-wrap">
-              <canvas id="owner-canvas" width="300" height="182" aria-label="Live view from the elder phone"></canvas>
-              <div class="empty" id="owner-empty">No active session. Only the phone user can start one, after its own Android prompt.</div>
+            <div class="phones">
+              <!-- ELDER -->
+              <div class="device-wrap">
+                <div class="device-label">Elder · Device Owner kiosk</div>
+                <div class="device">
+                  <div class="status-bar"><span id="elder-clock">9:41</span><span class="dim">▮▮▮ 82%</span></div>
+                  <div class="notif-stack" id="elder-notifs"></div>
+                  <div class="kiosk">
+                    <div class="kiosk-head">
+                      <div class="avatar">A</div>
+                      <div><div class="kiosk-title">Family Helper</div><div class="kiosk-sub">Managed by <span id="manager-echo">Anita</span></div></div>
+                    </div>
+                    <div class="pill ok" id="protection-pill">Protected by Family Helper</div>
+                    <div class="preview-card">
+                      <div class="preview-head"><span>Phone screen (simulated)</span><span class="dim small" id="preview-note">local preview</span></div>
+                      <canvas id="elder-canvas" width="248" height="150" aria-label="Simulated elder phone screen"></canvas>
+                    </div>
+
+                    <div class="block">
+                      <div class="block-head"><h3>Screen sharing</h3><span class="state" id="share-state">Not allowed</span></div>
+                      <p class="hint" id="share-hint">Your family member cannot ask to view your screen.</p>
+                      <div class="btn-row" id="share-actions"></div>
+                    </div>
+                    <div class="block">
+                      <div class="block-head"><h3>Remote assistance</h3><span class="state" id="assist-state">Off</span></div>
+                      <p class="hint">Visible requests only. Nothing opens without your approval.</p>
+                      <div class="btn-row" id="assist-actions"></div>
+                    </div>
+                    <div class="block">
+                      <div class="block-head"><h3>Safety and location</h3><span class="state" id="loc-state">Off</span></div>
+                      <div class="btn-row" id="loc-actions"></div>
+                    </div>
+                    <div class="block">
+                      <div class="block-head"><h3>Lost-phone requests</h3><span class="state" id="lost-state">Off</span></div>
+                      <div class="btn-row" id="lost-actions"></div>
+                    </div>
+                    <div class="block log-block">
+                      <div class="block-head"><h3>Session log on this phone</h3></div>
+                      <ul class="log" id="elder-log" aria-live="polite"></ul>
+                    </div>
+                  </div>
+                  <div class="fingerprint">Kiosk exit requires the Owner PIN</div>
+                </div>
+              </div>
+
+              <!-- OWNER -->
+              <div class="device-wrap">
+                <div class="device-label">Owner · family dashboard</div>
+                <div class="device owner-dev">
+                  <div class="status-bar"><span id="owner-clock">9:41</span><span class="dim">▮▮▮ 64%</span></div>
+                  <div class="owner-screen">
+                    <div class="owner-head"><h2>Family Helper Owner</h2><div class="family-chip">Family 4d2a… · <span id="owner-family">Anita's phone</span></div></div>
+
+                    <div class="card">
+                      <div class="card-head"><h3>Live screen</h3><span class="dot" id="live-dot"></span></div>
+                      <div class="owner-canvas-wrap">
+                        <canvas id="owner-canvas" width="300" height="182" aria-label="Live view from the elder phone"></canvas>
+                        <div class="empty" id="owner-empty">No active session. Only the phone user can start one, after its own Android prompt.</div>
+                      </div>
+                      <p class="hint" id="frame-age">Waiting for a session.</p>
+                      <div class="meta-row" id="session-meta"></div>
+                      <div class="btn-row" id="owner-share-actions"></div>
+                    </div>
+
+                    <div class="card">
+                      <div class="card-head"><h3>Find phone</h3><span class="state" id="loc-owner-state">Off</span></div>
+                      <div class="mini-map"><div class="map-grid"></div><div class="pin" id="map-pin">●</div><div class="map-caption" id="map-caption">Location sharing is off</div></div>
+                      <div class="btn-row" id="owner-loc-actions"></div>
+                    </div>
+
+                    <div class="card">
+                      <div class="card-head"><h3>Remote assistance</h3><span class="state" id="assist-owner-state">Off</span></div>
+                      <div class="btn-row" id="owner-assist-actions"></div>
+                      <p class="hint">“Open app” means Android accepted the launch, not that it was used.</p>
+                    </div>
+
+                    <div class="card">
+                      <div class="card-head"><h3>Lost phone</h3><span class="state" id="lost-owner-state">Not marked lost</span></div>
+                      <div class="btn-row" id="owner-lost-actions"></div>
+                      <p class="hint">The lock-screen contact number is public by design.</p>
+                    </div>
+
+                    <div class="card">
+                      <div class="card-head"><h3>Session history</h3></div>
+                      <ul class="log" id="owner-log" aria-live="polite"></ul>
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
-            <p class="hint" id="frame-age">Waiting for a session.</p>
-            <div class="meta-row" id="session-meta"></div>
-            <div class="btn-row" id="owner-share-actions"></div>
           </div>
 
-          <div class="card">
-            <div class="card-head"><h3>Find phone</h3><span class="state" id="loc-owner-state">Off</span></div>
-            <div class="mini-map" id="map">
-              <div class="map-grid"></div>
-              <div class="pin" id="map-pin">●</div>
-              <div class="map-caption" id="map-caption">Location sharing is off</div>
-            </div>
-            <div class="btn-row" id="owner-loc-actions"></div>
-          </div>
-
-          <div class="card">
-            <div class="card-head"><h3>Remote assistance</h3><span class="state" id="assist-owner-state">Off</span></div>
-            <div class="btn-row" id="owner-assist-actions"></div>
-            <p class="hint">The phone user must approve each request. Opening an app means Android accepted it, not that it was used.</p>
-          </div>
-
-          <div class="card">
-            <div class="card-head"><h3>Lost phone</h3><span class="state" id="lost-owner-state">Not marked lost</span></div>
-            <div class="btn-row" id="owner-lost-actions"></div>
-            <p class="hint">Lock screen shows the contact number you enter. It is public by design.</p>
-          </div>
-
-          <div class="card">
-            <div class="card-head"><h3>Session history</h3></div>
-            <ul class="log" id="owner-log" aria-live="polite"></ul>
+          <div class="panel glass col-feed">
+            <div class="panel-head"><h2>Activity feed</h2><span class="tag live" id="feed-tag">live</span></div>
+            <ol class="feed" id="feed" aria-live="polite"></ol>
+            <div class="panel-head sub"><h2>Frame relay</h2><span class="tag mono" id="frame-rate">0 fps</span></div>
+            <canvas id="spark" width="360" height="90" aria-label="Frame relay activity graph"></canvas>
+            <p class="tiny">Bars show frames actually received in this demo. No invented traffic.</p>
           </div>
         </div>
-      </div>
-    </section>
-  </main>
+      </section>
 
-  <section class="legend">
-    <div class="legend-col">
-      <h2>What the demo shows honestly</h2>
-      <ul>
-        <li>Screen sharing needs a fresh Android capture approval for <em>every</em> session; cancelling starts nothing.</li>
-        <li>While sharing, a fixed notification with <strong>Stop</strong> and a red in-app banner stay visible.</li>
-        <li>The owner view is low-resolution snapshots with a “last frame N s ago” label, not smooth video.</li>
-        <li>Remote assistance shows a visible notice; the phone user can decline.</li>
-        <li>Location and lost-phone lock are separate consents, each with its own off switch.</li>
-      </ul>
-    </div>
-    <div class="legend-col">
-      <h2>Not in this build</h2>
-      <ul>
-        <li>Remote touch or typing, accessibility/keystroke capture.</li>
-        <li>Identification photos, microphone or camera access.</li>
-        <li>Anything that hides the app, its icon or its notifications.</li>
-        <li>Guaranteed instant delivery: locks, pushes and revocations can be delayed or fail.</li>
-        <li>App Store–grade security review, App Check, or rate limiting.</li>
-      </ul>
-    </div>
-  </section>
+      <!-- ───────── DASHBOARD ───────── -->
+      <section class="view" id="view-dashboard" hidden aria-labelledby="dash-h">
+        <h2 class="section-h" id="dash-h">Family status</h2>
+        <div class="cards-3">
+          <div class="panel glass card-3d"><div class="panel-head"><h3>Elder phone</h3><span class="state" id="dash-elder-state">Unknown</span></div><ul class="kv" id="dash-elder-kv"></ul></div>
+          <div class="panel glass card-3d"><div class="panel-head"><h3>Owner view</h3><span class="state" id="dash-owner-state">Idle</span></div><ul class="kv" id="dash-owner-kv"></ul></div>
+          <div class="panel glass card-3d"><div class="panel-head"><h3>Protection</h3><span class="state on">Kiosk</span></div><ul class="kv">
+            <li><span>Uninstall blocked</span><b>by design</b></li><li><span>Settings requires PIN</span><b>yes</b></li><li><span>Hidden app / icon</span><b class="warn">never</b></li><li><span>Accessibility keylogging</span><b class="warn">never</b></li></ul></div>
+        </div>
+        <div class="panel glass">
+          <div class="panel-head"><h2>Consent matrix</h2><span class="tag">each channel is independent</span></div>
+          <div class="table-wrap"><table class="matrix">
+            <thead><tr><th scope="col">Channel</th><th scope="col">Phone consent</th><th scope="col">Owner ability</th><th scope="col">Revoke here</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Screen viewing</th><td id="m-screen-consent">off</td><td id="m-screen-owner">cannot start</td><td><button class="btn ghost tiny-btn" data-action="revoke-screen" type="button">Revoke</button></td></tr>
+              <tr><th scope="row">Remote assistance</th><td id="m-assist-consent">off</td><td id="m-assist-owner">no actions</td><td><button class="btn ghost tiny-btn" data-action="assist-off" type="button">Revoke</button></td></tr>
+              <tr><th scope="row">Location</th><td id="m-loc-consent">off</td><td id="m-loc-owner">no fixes</td><td><button class="btn ghost tiny-btn" data-action="loc-off" type="button">Revoke</button></td></tr>
+              <tr><th scope="row">Lost-phone lock</th><td id="m-lost-consent">off</td><td id="m-lost-owner">cannot request</td><td><button class="btn ghost tiny-btn" data-action="lost-consent-off" type="button">Revoke</button></td></tr>
+            </tbody>
+          </table></div>
+        </div>
+      </section>
 
-  <footer class="foot">
-    <span>Source and limitations: <code>SCREEN_SHARE_PHASE4.md</code>, <code>PHASE4_LOST_PHONE.md</code>.</span>
-    <span id="demo-clock" class="dim"></span>
-  </footer>
+      <!-- ───────── TERMINAL ───────── -->
+      <section class="view" id="view-terminal" hidden aria-labelledby="term-h">
+        <h2 class="section-h" id="term-h">Local demo terminal</h2>
+        <div class="terminal glass">
+          <div class="term-bar">
+            <div class="term-tabs" role="tablist" aria-label="Terminal tabs">
+              <button class="term-tab active" role="tab" aria-selected="true" data-tab="shell" type="button">demo@console</button>
+              <button class="term-tab" role="tab" aria-selected="false" data-tab="help" type="button">help</button>
+            </div>
+            <div class="term-lights" aria-hidden="true"><span></span><span></span><span></span></div>
+          </div>
+          <div class="term-body" id="term-body">
+            <div class="term-out" id="terminal-output" role="log" aria-live="polite" tabindex="0"></div>
+            <div class="term-help" id="term-help" hidden>
+              <p class="term-ok">Commands run against this demo only. Nothing leaves the page.</p>
+              <ul>
+                <li><code>help</code> — list commands</li>
+                <li><code>status</code> — full state summary</li>
+                <li><code>consent &lt;screen|assist|location|lost&gt; &lt;on|off&gt;</code> — change phone consent</li>
+                <li><code>share start|stop</code> — start needs the simulated Android prompt</li>
+                <li><code>assist ring|app|lock</code> — only if the phone allowed assistance</li>
+                <li><code>lost mark|found</code> — needs lost-phone consent</li>
+                <li><code>contact &lt;number&gt;</code> / <code>manager &lt;name&gt;</code></li>
+                <li><code>goto &lt;section&gt;</code> — command, dashboard, tools, network, system, devices, logs, settings, about</li>
+                <li><code>metrics</code> — real browser metrics collected here</li>
+                <li><code>log elder|owner</code> / <code>log clear</code></li>
+                <li><code>reset</code></li>
+              </ul>
+              <p class="term-warn">Unknown commands are refused. This terminal never pretends a command ran.</p>
+            </div>
+            <form class="term-input-row" id="term-form" autocomplete="off">
+              <label class="prompt" for="terminal-input">demo@console:~$</label>
+              <input id="terminal-input" class="term-input" type="text" spellcheck="false" autocapitalize="off" aria-label="Terminal command" placeholder="type help" />
+            </form>
+          </div>
+        </div>
+      </section>
 
-  <!-- simulated Android dialog: body content is set by app.js for the current scenario -->
-  <div class="scrim" id="scrim" hidden>
-    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-title">
-      <div class="dlg-icon">▣</div>
-      <h2 id="dlg-title">Start recording or casting with Family Helper?</h2>
-      <p id="dlg-body">Your screen will be shown to Anita. Android shows its own indicator for the whole session.</p>
-      <div class="dlg-check">Android-owned prompt · this demo cannot skip it</div>
-      <p class="dlg-note">The real app cannot tap this dialog, remember it, or start capture without it.</p>
-      <div class="dlg-actions">
-        <button class="ghost" id="dlg-cancel" type="button">Cancel</button>
-        <button class="primary" id="dlg-start" type="button">Start now</button>
-      </div>
-      <div class="dlg-foot">Simulated system dialog · Family Helper cannot tap or bypass it</div>
-    </div>
+      <!-- ───────── SECURITY TOOLS ───────── -->
+      <section class="view" id="view-tools" hidden aria-labelledby="tools-h">
+        <h2 class="section-h" id="tools-h">Security tools</h2>
+        <p class="lead">Every card below changes real demo state. Activation is reported by the same renderer the phones use, so a tool never looks “successful” unless the state actually changed.</p>
+        <div class="tools" id="tools"></div>
+      </section>
+
+      <!-- ───────── NETWORK ───────── -->
+      <section class="view" id="view-network" hidden aria-labelledby="net-h">
+        <h2 class="section-h" id="net-h">Network monitor</h2>
+        <div class="cards-2">
+          <div class="panel glass">
+            <div class="panel-head"><h3>This page</h3><span class="state on">offline</span></div>
+            <ul class="kv">
+              <li><span>Outbound requests</span><b id="net-requests">0</b></li>
+              <li><span>WebSocket / WebRTC</span><b>not used</b></li>
+              <li><span>Captured media</span><b>none</b></li>
+              <li><span>External assets</span><b>none (system fonts only)</b></li>
+            </ul>
+            <p class="tiny">The demo is a static page. If a request counter above ever rises, something on the page is not what it claims — treat that as a bug.</p>
+          </div>
+          <div class="panel glass">
+            <div class="panel-head"><h3>Real app data paths</h3><span class="tag">reference</span></div>
+            <ol class="paths">
+              <li><b>screenSession/current</b> — callable-written session state, 30-minute expiry</li>
+              <li><b>screenFrame/current</b> — single overwritten AES-GCM frame</li>
+              <li><b>screenConsent</b> — phone-owned consent + epoch</li>
+              <li><b>assistCommands</b> — expiring requests, visible notice</li>
+              <li><b>locationPings</b> — encrypted, server-stamped expiry</li>
+              <li><b>lostMode</b> — owner request; phone applies locally</li>
+            </ol>
+            <p class="tiny">Paths describe the Firestore design in the repository; this page does not connect to it.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ───────── SYSTEM ───────── -->
+      <section class="view" id="view-system" hidden aria-labelledby="sys-h">
+        <h2 class="section-h" id="sys-h">System monitor</h2>
+        <p class="lead">Only measurements this browser can actually provide are shown. No invented CPU/RAM figures for the family phones.</p>
+        <div class="cards-3">
+          <div class="panel glass"><div class="panel-head"><h3>Render</h3></div><ul class="kv">
+            <li><span>Measured frame rate</span><b id="sys-fps">—</b></li>
+            <li><span>Device pixel ratio</span><b id="sys-dpr">—</b></li>
+            <li><span>Canvas budget</span><b>capped at 1.5×</b></li>
+            <li><span>Background paused</span><b id="sys-paused">no</b></li>
+          </ul></div>
+          <div class="panel glass"><div class="panel-head"><h3>Hardware hints</h3></div><ul class="kv">
+            <li><span>Logical cores</span><b id="sys-cores">—</b></li>
+            <li><span>Device memory</span><b id="sys-mem">not exposed</b></li>
+            <li><span>JS heap</span><b id="sys-heap">not exposed</b></li>
+            <li><span>Reduced motion</span><b id="sys-motion">—</b></li>
+          </ul></div>
+          <div class="panel glass"><div class="panel-head"><h3>Demo session</h3></div><ul class="kv">
+            <li><span>Page uptime</span><b id="sys-uptime">—</b></li>
+            <li><span>Session cap</span><b>30 min</b></li>
+            <li><span>Frame interval</span><b id="sys-interval">1.2 s</b></li>
+            <li><span>Frames received</span><b id="sys-frames">0</b></li>
+          </ul></div>
+        </div>
+      </section>
+
+      <!-- ───────── DEVICES ───────── -->
+      <section class="view" id="view-devices" hidden aria-labelledby="dev-h">
+        <h2 class="section-h" id="dev-h">Device manager</h2>
+        <div class="cards-2">
+          <div class="panel glass card-3d">
+            <div class="panel-head"><h3>Elder phone</h3><span class="state on">paired</span></div>
+            <ul class="kv" id="dev-elder-kv"></ul>
+            <div class="btn-row"><button class="btn ghost" data-goto="command" type="button">Open phone controls</button></div>
+          </div>
+          <div class="panel glass card-3d">
+            <div class="panel-head"><h3>Owner phone</h3><span class="state on">paired</span></div>
+            <ul class="kv" id="dev-owner-kv"></ul>
+            <div class="btn-row"><button class="btn ghost" data-goto="command" type="button">Open owner dashboard</button></div>
+          </div>
+        </div>
+        <div class="panel glass">
+          <div class="panel-head"><h2>Installed-app catalog (demo)</h2><span class="tag">mirrors the real feature</span></div>
+          <p class="lead small">The real app publishes up to 60 launchable apps and always excludes Settings, Play Store, installers, permission screens and itself. This demo shows a representative list only.</p>
+          <ul class="applist" id="applist"></ul>
+        </div>
+      </section>
+
+      <!-- ───────── LOGS ───────── -->
+      <section class="view" id="view-logs" hidden aria-labelledby="logs-h">
+        <h2 class="section-h" id="logs-h">Activity logs</h2>
+        <div class="cards-2">
+          <div class="panel glass"><div class="panel-head"><h3>Elder phone</h3><span class="tag mono" id="log-elder-count">0</span></div><ul class="log tall" id="elder-log-full" aria-live="polite"></ul></div>
+          <div class="panel glass"><div class="panel-head"><h3>Owner phone</h3><span class="tag mono" id="log-owner-count">0</span></div><ul class="log tall" id="owner-log-full" aria-live="polite"></ul></div>
+        </div>
+        <div class="btn-row">
+          <button class="btn" id="export-log" type="button">Download log (JSON)</button>
+          <button class="btn ghost" id="clear-log" type="button">Clear both logs</button>
+        </div>
+      </section>
+
+      <!-- ───────── SETTINGS ───────── -->
+      <section class="view" id="view-settings" hidden aria-labelledby="set-h">
+        <h2 class="section-h" id="set-h">Settings</h2>
+        <div class="cards-2">
+          <div class="panel glass">
+            <div class="panel-head"><h3>Identity</h3></div>
+            <label class="field"><span>Manager name shown on the phone</span><input id="settings-manager" maxlength="40" type="text" /></label>
+            <label class="field"><span>Public lost-phone contact</span><input id="settings-contact" maxlength="30" type="tel" /></label>
+            <p class="tiny">Changing these updates the phone lock screen text and notices in this demo. Both are visible to anyone holding the phone when locked.</p>
+          </div>
+          <div class="panel glass">
+            <div class="panel-head"><h3>Experience</h3></div>
+            <label class="switch"><input id="settings-motion" type="checkbox" /><span>Reduce motion (also follows the OS setting)</span></label>
+            <label class="switch"><input id="settings-typing" type="checkbox" /><span>Stagger terminal output lines</span></label>
+            <label class="switch"><input id="settings-bg" type="checkbox" /><span>Animate background grid, rain and particles</span></label>
+            <p class="tiny">All three can be turned off to save battery. Your OS reduced-motion preference is always respected, even if these are on.</p>
+            <button class="btn ghost" id="settings-reset" type="button">Reset demo state</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ───────── ABOUT ───────── -->
+      <section class="view" id="view-about" hidden aria-labelledby="about-h">
+        <h2 class="section-h" id="about-h">About this console</h2>
+        <div class="cards-2">
+          <div class="panel glass">
+            <div class="panel-head"><h3>What you are looking at</h3><span class="tag">prototype</span></div>
+            <ul class="bullets">
+              <li>An interface simulation of the Family Helper prototype: one consent-first elder phone, one owner dashboard.</li>
+              <li>Every button changes real demo state rendered by the same logic; nothing is pre-baked as “success”.</li>
+              <li>System measurements are real browser values; family-phone data is simulated and labelled as such.</li>
+            </ul>
+          </div>
+          <div class="panel glass">
+            <div class="panel-head"><h3>Deliberate limits</h3><span class="tag warn">by design</span></div>
+            <ul class="bullets warn">
+              <li>No covert capture, keylogging, SMS or call-log reading — ever.</li>
+              <li>No hiding the app, its icon or its notifications.</li>
+              <li>Android’s capture prompt is mandatory per session; this demo cannot skip it.</li>
+              <li>No assurance of instant delivery for pushes, locks or revocation.</li>
+            </ul>
+          </div>
+        </div>
+        <div class="panel glass">
+          <div class="panel-head"><h3>Where the real implementation lives</h3></div>
+          <ul class="bullets">
+            <li><code>SCREEN_SHARE_PHASE4.md</code> — per-session capture, encrypted frames, stop/end paths.</li>
+            <li><code>PHASE4_LOST_PHONE.md</code> — lock + contact message, what is still missing.</li>
+            <li><code>APP_LOCK_PHASE1.md</code> — Device Owner kiosk, provisioning and the app catalog.</li>
+            <li><code>demo/README.md</code> — how to run and test this console.</li>
+          </ul>
+        </div>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <span>Family Helper · consent console demo · static page, no network</span>
+      <span class="mono" id="foot-clock"></span>
+    </footer>
   </div>
+</div>
 
-  <script src="app.js"></script>
+<!-- simulated Android dialog -->
+<div class="scrim" id="scrim" hidden>
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-title" aria-describedby="dlg-body">
+    <div class="dlg-icon" aria-hidden="true">▣</div>
+    <h2 id="dlg-title">Start recording or casting with Family Helper?</h2>
+    <p id="dlg-body">Your screen will be shown to Anita. Android shows its own indicator for the whole session.</p>
+    <div class="dlg-check">Android-owned prompt · the app cannot skip or remember it</div>
+    <p class="dlg-note">In the real app this dialog is drawn by Android; the app can only request it.</p>
+    <div class="dlg-actions">
+      <button class="btn ghost" id="dlg-cancel" type="button">Cancel</button>
+      <button class="btn primary" id="dlg-start" type="button">Start now</button>
+    </div>
+    <div class="dlg-foot">Simulated system dialog</div>
+  </div>
+</div>
 
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<script src="app.js"></script>
 </body>
 </html>

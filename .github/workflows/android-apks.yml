@@ -14,6 +14,19 @@ permissions:
   contents: read
 
 jobs:
+  demo-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install jsdom for the demo test
+        run: npm install --no-save --no-package-lock jsdom@24
+      - name: Run source boundaries and demo UI tests
+        run: node --test tests/*.test.mjs
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 45
