@@ -366,3 +366,32 @@ ul.tight li { font-size: 12.5px; line-height: 1.5; }
   .phone { width: min(360px, calc(100vw - 28px)); height: min(726px, 82vh); }
   .notes { padding: 26px 16px 12px; }
 }
+
+/* ---------- full app control ---------- */
+.search {
+  border: 1px solid var(--line); border-radius: 12px; padding: 11px 12px;
+  font: inherit; font-size: 13.5px; background: #fbfcff; color: var(--ink); width: 100%;
+}
+.search:focus { outline: 2px solid color-mix(in srgb, var(--acc) 45%, transparent); outline-offset: 1px; }
+
+.cats { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+.cats::-webkit-scrollbar { display: none; }
+.cat {
+  border: 1px solid var(--line); background: #fff; border-radius: 999px;
+  padding: 6px 11px; font-size: 11.5px; font-weight: 800; color: #64748b; white-space: nowrap;
+}
+.cat.on { background: color-mix(in srgb, var(--acc) 12%, #fff); border-color: color-mix(in srgb, var(--acc) 45%, #fff); color: color-mix(in srgb, var(--acc) 80%, #000 5%); }
+
+.applist { gap: 0; padding: 4px; }
+.approw {
+  display: flex; align-items: center; gap: 11px; padding: 10px 9px;
+  border-radius: 13px;
+}
+.approw + .approw { border-top: 1px solid #f1f5f9; }
+.approw:hover { background: #fbfcff; }
+.approw .appico { width: 38px; height: 38px; border-radius: 12px; }
+.approw .appico .ico { width: 20px; height: 20px; }
+
+.switch.small { width: 44px; height: 26px; }
+.switch.small::after { width: 20px; height: 20px; }
+.switch.small.on::after { transform: translateX(18px); }

@@ -43,9 +43,13 @@ object LockPolicy {
         @Suppress("DEPRECATION") val homes = c.packageManager.queryIntentActivities(home, 0)
         return homes.isEmpty()
     }
+    /** Allowlisted ids: friendly ids such as "whatsapp", or "pkg:<package>" for anything else. */
+    fun approvedIds(c: Context): Set<String> {
+        val json = try { JSONArray(prefs(c).getString("approved", "[]")) } catch (_: Exception) { JSONArray() }
+        return (0 until json.length()).mapNotNull { json.optString(it).takeIf(String::isNotBlank) }.toMutableSet().apply { add("phone") }
+    }
     fun intents(c: Context): List<Pair<String, Intent>> {
-        val p = prefs(c); val json = try { JSONArray(p.getString("approved", "[]")) } catch (_: Exception) { JSONArray() }
-        val ids = (0 until json.length()).mapNotNull { json.optString(it).takeIf(String::isNotBlank) }.toMutableSet().apply { add("phone") }
+        val ids = approvedIds(c)
         return ids.mapNotNull { id ->
             val intent: Intent? = when (id) {
                 "phone" -> Intent(Intent.ACTION_DIAL)
@@ -127,6 +131,7 @@ object LockPolicy {
         p.edit().putString("pinSalt", verifier.getString("salt")).putString("pinHash", verifier.getString("hash")).putString("approved", JSONArray(approved.toList()).toString()).apply()
         // During setup, Android must finish the provisioning wizard before kiosk policy is applied.
         if (p.getBoolean("ready", false)) { applyManagedPolicy(c); try { reportStatus(c) } catch (_: Exception) { /* Status will retry on the next sync. */ } }
+        try { AppInventory.publish(c) } catch (_: Exception) { /* The list refreshes on the next policy sync. */ }
         c.sendBroadcast(Intent(REFRESH).setPackage(c.packageName))
     }
     suspend fun reportStatus(c: Context) {

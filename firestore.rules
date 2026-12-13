@@ -19,6 +19,14 @@ service cloud.firestore {
         allow update, delete: if false;
       }
       // Device Owner app-lock policy and status, independent of screen-sharing Helper.
+      match /appInventory/{doc} {
+        allow read: if (owner(id) || elder(id)) && doc == 'current';
+        allow create, update: if elder(id) && doc == 'current'
+          && request.resource.data.keys().hasOnly(['apps', 'count', 'updatedAt'])
+          && request.resource.data.apps is string && request.resource.data.apps.size() <= 60000
+          && request.resource.data.count is int && request.resource.data.count >= 0 && request.resource.data.count <= 300;
+        allow delete: if owner(id) || elder(id);
+      }
       match /appLock/{doc} {
         allow read: if (owner(id) || elder(id)) && doc == 'policy';
         allow create, update: if owner(id) && doc == 'policy'

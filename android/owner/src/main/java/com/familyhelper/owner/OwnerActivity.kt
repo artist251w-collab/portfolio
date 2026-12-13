@@ -144,6 +144,8 @@ class OwnerActivity : ComponentActivity() {
         AssistOwnerSection(id, approved, onError)
         HorizontalDivider()
         Text("Phone protection settings", style = MaterialTheme.typography.titleLarge)
+        OwnerAppControlSection(id, approved, { approved = it }, onError)
+        HorizontalDivider()
         Text("Approved apps", style = MaterialTheme.typography.titleMedium)
         defaults.forEach { app -> Row { Checkbox(approved.contains(app), { checked -> approved = if (checked) (approved + app).distinct() else approved - app }, enabled = app != "phone"); Text(app.replaceFirstChar { it.uppercase() } + if (app == "phone") " (required)" else "") } }
         approved.filter { it.startsWith("pkg:") }.forEach { app -> Row { Text(app.removePrefix("pkg:"), modifier = Modifier.weight(1f)); TextButton(onClick = { approved = approved - app }) { Text("Remove") } } }

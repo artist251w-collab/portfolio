@@ -51,7 +51,7 @@ class OnboardingActivity : ComponentActivity() {
     }
     @Composable private fun Setup(initialId: String, initialCode: String, initialKey: String, initialManager: String, refresh: Int) {
         var id by remember { mutableStateOf(initialId) }; var code by remember { mutableStateOf(initialCode) }; var key by remember { mutableStateOf(initialKey) }; var manager by remember { mutableStateOf(initialManager) }
-        var locationConsent by remember { mutableStateOf(false) }; var understood by remember { mutableStateOf(false) }; var busy by remember { mutableStateOf(false) }; var error by remember { mutableStateOf("") }
+        var locationConsent by remember { mutableStateOf(false) }; var inventoryConsent by remember { mutableStateOf(true) }; var understood by remember { mutableStateOf(false) }; var busy by remember { mutableStateOf(false) }; var error by remember { mutableStateOf("") }
         val scope = rememberCoroutineScope()
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Family Helper Protection", style = MaterialTheme.typography.headlineMedium)
@@ -66,6 +66,7 @@ class OnboardingActivity : ComponentActivity() {
             Text(if (NotificationManagerCompat.from(this@OnboardingActivity).areNotificationsEnabled()) "Notifications enabled." else "Enable notifications before continuing.")
             HorizontalDivider()
             Text("Optional location: This lets $manager find your phone if it is lost and see your location for safety. A Family Helper notification is shown while sharing. Android's location indicator appears when location is accessed; the system controls its visibility. You can stop sharing at any time. If your family member opens a map, its provider can learn the approximate area; opening directions sends the location to a maps app.")
+            Row { Checkbox(inventoryConsent, { inventoryConsent = it }); Text("I agree that the list of installed app names on this phone is shared with my family member so they can choose which apps I can open. Message, photo and account contents are not shared.") }
             Row { Checkbox(locationConsent, { locationConsent = it }); Text("I separately consent to location sharing. I will start it from the home screen.") }
             if (locationConsent) {
                 Button(onClick = { locationPermissions.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)) }) { Text("Grant location permission") }
@@ -85,7 +86,7 @@ class OnboardingActivity : ComponentActivity() {
                         p.edit().putString("pendingId", id).putString("pendingCode", code).putString("key", key).putString("manager", manager).apply()
                         if (FirebaseAuth.getInstance().currentUser == null) FirebaseAuth.getInstance().signInAnonymously().await()
                         FirebaseFunctions.getInstance().getHttpsCallable("pairDevice").call(mapOf("familyId" to id, "code" to code)).await()
-                        p.edit().putString("family", id).putBoolean("consent", true).putBoolean("locationConsent", locationConsent).apply()
+                        p.edit().putString("family", id).putBoolean("consent", true).putBoolean("locationConsent", locationConsent).putBoolean("inventoryConsent", inventoryConsent).apply()
                         LockPolicy.sync(this@OnboardingActivity)
                         LockPolicy.setManagedHome(this@OnboardingActivity)
                         p.edit().putBoolean("ready", true).remove("pendingId").remove("pendingCode").apply()

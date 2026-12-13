@@ -150,14 +150,53 @@
 
   /* ---------------- state ---------------- */
   var PHONE = 'Mom\u2019s phone';
-  var ALL_APPS = [
-    { id: 'phone', label: 'Phone', icon: 'phone', color: '#0f766e', required: true },
-    { id: 'whatsapp', label: 'WhatsApp', icon: 'chat', color: '#16a34a' },
-    { id: 'camera', label: 'Camera', icon: 'camera', color: '#334155' },
-    { id: 'photos', label: 'Photos', icon: 'gallery', color: '#d97706' },
-    { id: 'messages', label: 'Messages', icon: 'message', color: '#2563eb' },
-    { id: 'youtube', label: 'YouTube', icon: 'play', color: '#dc2626' }
+
+  // Every app the demo phone reports as installed. The owner decides which may open.
+  // The real app discovers this list on the phone itself (see "installed apps" sync).
+  var CATALOG = [
+    { id: 'phone',     label: 'Phone',        icon: 'phone',   color: '#0f766e', cat: 'Everyday', system: true,  required: true },
+    { id: 'messages',  label: 'Messages',     icon: 'message', color: '#2563eb', cat: 'Everyday', system: true,  risky: 'sms' },
+    { id: 'contacts',  label: 'Contacts',     icon: 'user',    color: '#0891b2', cat: 'Everyday', system: true },
+    { id: 'clock',     label: 'Clock',        icon: 'clock',   color: '#475569', cat: 'Everyday', system: true },
+    { id: 'settings',  label: 'Settings',     icon: 'settings',color: '#334155', cat: 'System',   system: true,  systemOnly: true },
+    { id: 'playstore', label: 'Play Store',   icon: 'store',   color: '#0284c7', cat: 'System',   system: true,  systemOnly: true },
+    { id: 'camera',    label: 'Camera',       icon: 'camera',  color: '#334155', cat: 'Everyday' },
+    { id: 'photos',    label: 'Photos',       icon: 'gallery', color: '#d97706', cat: 'Everyday' },
+    { id: 'whatsapp',  label: 'WhatsApp',     icon: 'chat',    color: '#16a34a', cat: 'Social' },
+    { id: 'telegram',  label: 'Telegram',     icon: 'send',    color: '#0284c7', cat: 'Social' },
+    { id: 'instagram', label: 'Instagram',    icon: 'spark',   color: '#c026d3', cat: 'Social' },
+    { id: 'facebook',  label: 'Facebook',     icon: 'user',    color: '#1d4ed8', cat: 'Social' },
+    { id: 'youtube',   label: 'YouTube',      icon: 'play',    color: '#dc2626', cat: 'Media' },
+    { id: 'spotify',   label: 'Spotify',      icon: 'play',    color: '#15803d', cat: 'Media' },
+    { id: 'netflix',   label: 'Netflix',      icon: 'play',    color: '#b91c1c', cat: 'Media' },
+    { id: 'maps',      label: 'Maps',         icon: 'pin',     color: '#15803d', cat: 'Everyday' },
+    { id: 'gmail',     label: 'Gmail',        icon: 'message', color: '#dc2626', cat: 'Everyday', risky: 'mail' },
+    { id: 'banking',   label: 'Banking',      icon: 'lock',    color: '#1e40af', cat: 'Money',    risky: 'money' },
+    { id: 'payments',  label: 'Payments',     icon: 'store',   color: '#7c3aed', cat: 'Money',    risky: 'money' },
+    { id: 'browser',   label: 'Browser',      icon: 'spark',   color: '#0d9488', cat: 'Everyday', risky: 'web' },
+    { id: 'notes',     label: 'Notes',        icon: 'message', color: '#ca8a04', cat: 'Everyday' },
+    { id: 'calendar',  label: 'Calendar',     icon: 'clock',   color: '#2563eb', cat: 'Everyday' },
+    { id: 'files',     label: 'Files',        icon: 'gallery', color: '#475569', cat: 'System' }
   ];
+
+  var RISK_LABEL = {
+    sms: 'Shows your messages',
+    mail: 'Shows your email',
+    money: 'Can send money',
+    web: 'Opens any website'
+  };
+
+  // Default allowlist — the apps a family usually keeps.
+  var DEFAULT_ALLOWED = ['phone', 'messages', 'contacts', 'clock', 'camera', 'photos', 'whatsapp', 'maps'];
+
+  function appById(id) {
+    return CATALOG.filter(function (a) { return a.id === id; })[0];
+  }
+  function appLabel(id) {
+    if (id.indexOf('pkg:') === 0) return id.slice(4);
+    var a = appById(id);
+    return a ? a.label : id;
+  }
 
   function freshState() {
     return {
@@ -169,7 +208,12 @@
       maintenance: false,
       locked: false,
       locationSharing: false,
-      approved: ALL_APPS.map(function (a) { return a.id; }),
+      approved: DEFAULT_ALLOWED.slice(),
+      appQuery: '',
+      appFilter: 'All',
+      openApp: null,
+      showSystemApps: false,
+      elderAllApps: false,
       sos: [],
       requests: [],
       log: [],
@@ -249,6 +293,8 @@
 
     if (state.elderScreen === 'onboard') {
       html += elderOnboard();
+    } else if (state.elderAllApps) {
+      html += elderAllApps();
     } else {
       html += elderHome();
     }
@@ -291,7 +337,7 @@
   }
 
   function lockedCount() {
-    return ALL_APPS.filter(function (a) { return approvedSet().indexOf(a.id) === -1; }).length;
+    return CATALOG.filter(function (a) { return approvedSet().indexOf(a.id) === -1; }).length;
   }
 
   function elderHome() {
@@ -323,12 +369,19 @@
 
     html += '<div class="divider"></div>';
 
-    html += '<div class="row between"><span class="small"><b>Approved apps</b></span><span class="tiny muted">' + approvedSet().length + ' allowed</span></div>';
-    html += '<div class="appgrid">' + ALL_APPS.map(function (a) {
-      return '<button class="appbtn" data-act="app:' + a.id + '">' +
-        '<span class="appico" style="background:' + a.color + '">' + icon(a.icon) + '</span>' +
-        '<span>' + a.label + '</span></button>';
+    var shown = approvedSet().filter(function (id) { return appById(id) || id.indexOf('pkg:') === 0; });
+    html += '<div class="row between"><span class="small"><b>Approved apps</b></span>' +
+      '<span class="tiny muted">' + shown.length + ' allowed \u00b7 ' + Math.max(0, CATALOG.length + extraCount() - shown.length) + ' blocked</span></div>';
+    html += '<div class="appgrid">' + shown.map(function (id) {
+      var a = appById(id);
+      var label = a ? a.label : id.slice(4).split('.').pop();
+      var color = a ? a.color : '#475569';
+      var ic = a ? a.icon : 'store';
+      return '<button class="appbtn" data-act="app:' + id + '">' +
+        '<span class="appico" style="background:' + color + '">' + icon(ic) + '</span>' +
+        '<span>' + escapeHtml(label) + '</span></button>';
     }).join('') + '</div>';
+    html += '<button class="btn full" data-act="all-apps">' + icon('settings') + ' All apps on this phone</button>';
 
     html += '<div class="divider"></div>';
 
@@ -370,6 +423,37 @@
     }
 
     html += '<button class="link" data-act="pin-open">' + 'Owner options \u2192</button>';
+    html += '</div>';
+    return html;
+  }
+
+  function elderAllApps() {
+    var html = '<div class="detail-head" style="background:#f6f8fc">' +
+      '<button class="iconbtn" data-act="all-apps">' + icon('back') + '</button>' +
+      '<div class="grow"><div class="small"><b>All apps on this phone</b></div>' +
+      '<div class="tiny muted">Your family decides which ones can open</div></div></div>';
+    html += '<div class="pad" style="gap:9px">';
+    var cats = ['All', 'Everyday', 'Social', 'Media', 'Money', 'System'];
+    html += '<div class="cats">' + cats.map(function (c) {
+      return '<button class="cat' + (state.appFilter === c ? ' on' : '') + '" data-act="filter:' + c + '">' + c + '</button>';
+    }).join('') + '</div>';
+    var list = CATALOG.filter(function (a) { return state.appFilter === 'All' || a.cat === state.appFilter; });
+    html += '<div class="card applist">';
+    list.forEach(function (a) {
+      var allowed = approvedSet().indexOf(a.id) !== -1;
+      html += '<div class="approw">' +
+        '<span class="appico" style="background:' + a.color + '">' + icon(a.icon) + '</span>' +
+        '<span class="grow"><span class="small" style="display:block"><b>' + a.label + '</b></span>' +
+        '<span class="tiny muted" style="display:block">' +
+        (a.required ? 'Required app' : a.systemOnly ? 'Locked by your family' : (RISK_LABEL[a.risky] || a.cat)) + '</span></span>' +
+        (a.required ? '<span class="chip ok">Always</span>'
+          : a.systemOnly ? '<span class="chip warn">Locked</span>'
+          : '<span class="chip ' + (allowed ? 'ok' : '') + '">' + (allowed ? 'Allowed' : 'Blocked') + '</span>') +
+        '</div>';
+    });
+    html += '</div>';
+    html += '<div class="card soft tiny muted">Blocked apps show this message instead of opening. Ask your family to change the list any time \u2014 requests appear in their app.</div>';
+    html += '<button class="btn full" data-act="request-change">' + icon('send') + ' Ask family to change an app</button>';
     html += '</div>';
     return html;
   }
@@ -564,26 +648,88 @@
     return html;
   }
 
+  function extraCount() {
+    return state.approved.filter(function (id) { return id.indexOf('pkg:') === 0; }).length;
+  }
+
   function ownerAppsTab() {
-    var html = '<div class="card">' +
-      '<div class="small"><b>Approved apps</b></div>' +
-      '<div class="tiny muted">Phone is required. Everything else can be removed; the phone syncs when online.</div>' +
-      '<div class="approved">' + ALL_APPS.map(function (a) {
-        var on = approvedSet().indexOf(a.id) !== -1;
-        return '<button class="' + (on ? 'on' : '') + '" data-act="toggle-app:' + a.id + '"' + (a.required ? ' disabled' : '') + '>' + a.label + '</button>';
+    var html = '';
+    var q = state.appQuery.trim().toLowerCase();
+    var cats = ['All', 'Everyday', 'Social', 'Media', 'Money', 'System'];
+    var installed = CATALOG.filter(function (a) {
+      if (a.systemOnly && !state.showSystemApps && approvedSet().indexOf(a.id) === -1) return false;
+      return true;
+    });
+    var custom = state.approved.filter(function (id) { return id.indexOf('pkg:') === 0; }).map(function (id) {
+      return { id: id, label: id.slice(4), icon: 'store', color: '#475569', cat: 'Installed', custom: true };
+    });
+    var list = installed.concat(custom).filter(function (a) {
+      if (state.appFilter !== 'All' && a.cat !== state.appFilter) return false;
+      if (!q) return true;
+      return (a.label + ' ' + a.id).toLowerCase().indexOf(q) !== -1;
+    });
+
+    var allowedCount = approvedSet().length;
+
+    html += '<div class="card">' +
+      '<div class="row between"><span class="small"><b>App control</b></span><span class="chip">' + allowedCount + ' allowed</span></div>' +
+      '<div class="tiny muted">This phone is limited to the apps you allow. Tap an app to allow or block it. Changes sync the next time the phone is online.</div>' +
+      '<input class="search" type="search" placeholder="Search apps \u2026" data-field="appQuery" value="' + escapeHtml(state.appQuery) + '">' +
+      '<div class="cats">' + cats.map(function (c) {
+        return '<button class="cat' + (state.appFilter === c ? ' on' : '') + '" data-act="filter:' + c + '">' + c + '</button>';
       }).join('') + '</div>' +
-      '<label class="field">Additional Android package<input type="text" placeholder="com.example.app" data-field="custom" value="' + escapeHtml(state.customPkg) + '"></label>' +
-      '<button class="btn" data-act="add-package">+ Add app</button>' +
+      (q || state.appFilter !== 'All' ? '<div class="tiny muted">Showing ' + list.length + ' of ' + (installed.length + custom.length) + ' apps</div>' : '') +
+    '</div>';
+
+    html += '<div class="card applist">';
+    if (!list.length) {
+      html += '<div class="tiny muted">No installed app matches that search. Use the package field below to add one by name.</div>';
+    }
+    list.forEach(function (a) {
+      var allowed = approvedSet().indexOf(a.id) !== -1;
+      html += '<div class="approw">' +
+        '<span class="appico" style="background:' + a.color + '">' + icon(a.icon) + '</span>' +
+        '<span class="grow"><span class="small" style="display:block"><b>' + escapeHtml(a.label) + '</b></span>' +
+        '<span class="tiny muted" style="display:block">' +
+          (a.required ? 'Required \u00b7 cannot be blocked'
+            : a.systemOnly ? 'System app \u00b7 unlocked only in owner maintenance'
+            : RISK_LABEL[a.risky] ? RISK_LABEL[a.risky] + ' \u00b7 ' + a.cat
+            : a.cat) +
+        '</span></span>' +
+        (a.required
+          ? '<span class="chip ok">Always</span>'
+          : a.systemOnly && !state.showSystemApps
+            ? '<span class="chip warn">Locked</span>'
+            : '<button class="switch small' + (allowed ? ' on' : '') + '" data-act="allow:' + a.id + '" role="switch" aria-checked="' + allowed + '" aria-label="Allow ' + escapeHtml(a.label) + '"></button>') +
+        '</div>';
+    });
+    html += '</div>';
+
+    if (state.appFilter === 'System' || !state.showSystemApps) {
+      html += '<button class="btn full" data-act="toggle-system">' +
+        (state.showSystemApps ? 'Hide system apps and lock Settings again' : 'Show system apps (Settings, Play Store)') + '</button>';
+    }
+
+    if (!state.showSystemApps) {
+      html += '<div class="card soft tiny muted">Settings and the Play Store stay locked while protection is on. Unlock them from the elder phone with the owner PIN, or turn on system apps here first.</div>';
+    }
+
+    html += '<div class="card">' +
+      '<div class="small"><b>Add an installed app by package</b></div>' +
+      '<label class="field">Package name<input type="text" placeholder="com.example.app" data-field="custom" value="' + escapeHtml(state.customPkg) + '"></label>' +
+      '<button class="btn" data-act="add-package">+ Allow this package</button>' +
+      '<div class="tiny muted">Use the package name shown in Android settings for that app. Only apps actually installed on the phone can open.</div>' +
     '</div>';
 
     html += '<div class="card">' +
-      '<div class="small"><b>Owner PIN</b></div>' +
+      '<div class="row between"><span class="small"><b>Owner PIN</b></span>' +
+      '<span class="chip ' + (state.ownerPinSet ? 'ok' : 'warn') + '">' + (state.ownerPinSet ? 'Set' : 'Not set') + '</span></div>' +
       '<label class="field">New 6-digit PIN<input type="text" inputmode="numeric" maxlength="6" placeholder="\u25cf\u25cf\u25cf\u25cf\u25cf\u25cf" data-field="pin" value=""></label>' +
-      '<div class="tiny muted">' + (state.ownerPinSet ? 'PIN saved on the phone as a PBKDF2 hash.' : 'No PIN set yet in this demo.') + '</div>' +
       '<button class="btn primary" data-act="save-pin">Save policy and PIN</button>' +
+      '<div class="tiny muted">The PIN is encrypted with the family key before storage, so the server never sees it.</div>' +
     '</div>';
 
-    html += '<div class="card soft tiny muted">In the APK, the PIN is encrypted with the family key before it is stored, so the backend never sees it. This screen is simulated here.</div>';
+    html += '<div class="card soft tiny muted">Full app control here changes which apps can open. It cannot read messages, photos or passwords inside those apps, and it does not add remote tapping or background recording.</div>';
     return html;
   }
 
@@ -654,7 +800,7 @@
           : 'Location sharing off. Nothing more is sent.');
         break;
       case 'app':
-        var app = ALL_APPS.filter(function (a) { return a.id === arg; })[0];
+        var app = appById(arg);
         if (approvedSet().indexOf(arg) === -1) {
           log('Blocked ' + (app ? app.label : arg) + ' \u2014 not on the approved list.');
           toast((app ? app.label : arg) + ' is not approved. Ask the owner to add it.');
@@ -726,18 +872,57 @@
         log('Request ' + decision + '.');
         toast('Request ' + decision + '. The phone is notified.');
         break;
-      case 'toggle-app':
-        if (arg === 'phone') break;
+      case 'allow':
+        var appDef = appById(arg);
+        if (appDef && appDef.required) { toast(appDef.label + ' is required and cannot be blocked.'); break; }
+        if (appDef && appDef.systemOnly && !state.showSystemApps) {
+          state.showSystemApps = true;
+          toast('System apps unlocked. ' + appDef.label + ' can now be allowed \u2014 remember it can change phone settings.');
+          break;
+        }
         var idx = state.approved.indexOf(arg);
-        if (idx === -1) state.approved.push(arg); else state.approved.splice(idx, 1);
-        state.message = 'Unsaved changes';
+        if (idx === -1) {
+          state.approved.push(arg);
+          toast((appDef ? appDef.label : appLabel(arg)) + ' allowed.');
+        } else {
+          state.approved.splice(idx, 1);
+          toast((appDef ? appDef.label : appLabel(arg)) + ' blocked. It will no longer open on the phone.');
+        }
+        break;
+      case 'filter':
+        state.appFilter = arg;
+        break;
+      case 'toggle-system':
+        state.showSystemApps = !state.showSystemApps;
+        state.appFilter = state.showSystemApps ? 'System' : 'All';
+        if (!state.showSystemApps) {
+          state.approved = state.approved.filter(function (id) {
+            var a = appById(id);
+            return !(a && a.systemOnly);
+          });
+          toast('System apps locked again and removed from the approved list.');
+        } else {
+          toast('System apps shown. Allowing Settings or Play Store weakens the kiosk.');
+        }
+        break;
+      case 'all-apps':
+        state.elderAllApps = !state.elderAllApps;
+        break;
+      case 'elder-allow-toggle':
+        var ea = appById(arg);
+        if (ea && ea.required) { toast(ea.label + ' is required.'); break; }
+        var ei = state.approved.indexOf(arg);
+        if (ei === -1) { state.approved.push(arg); toast(ea.label + ' allowed by the phone user.'); }
+        else { state.approved.splice(ei, 1); toast(ea.label + ' blocked.'); }
         break;
       case 'add-package':
         var pkg = state.customPkg.trim();
         if (!/^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z0-9_]+)+$/.test(pkg)) { toast('Enter a valid Android package name, like com.example.app'); break; }
         if (state.approved.indexOf('pkg:' + pkg) === -1) state.approved.push('pkg:' + pkg);
         state.customPkg = '';
-        toast('Package added. Save the policy to send it to the phone.');
+        state.appQuery = '';
+        state.appFilter = 'All';
+        toast('Package allowed. Save the policy to send it to the phone.');
         break;
       case 'save-pin':
         state.ownerPinSet = true;
@@ -770,6 +955,16 @@
     if (field === 'email') state.email = value;
     if (field === 'password') state.password = value;
     if (field === 'custom') state.customPkg = value;
+    if (field === 'appQuery') { state.appQuery = value; renderOwner(); restoreSearchFocus(); }
+  }
+
+  // Keep the caret in the search box when the list re-renders on each keystroke.
+  function restoreSearchFocus() {
+    var input = document.querySelector('input[data-field="appQuery"]');
+    if (!input) return;
+    input.focus();
+    var v = input.value;
+    try { input.setSelectionRange(v.length, v.length); } catch (e) {}
   }
 
   function render() {
