@@ -2,6 +2,8 @@
 
 This adds location and SOS to the existing Android/Kotlin/Compose `android/lock` (elder Device Owner) and `android/owner` apps. Read [Phase 1](APP_LOCK_PHASE1.md) and [Phase 2](REMOTE_ASSIST_PHASE2.md) before provisioning. Phase 3 does **not** change the Phase 1 install/uninstall restrictions, Owner PIN or maintenance flow, and does not change Phase 2's separate remote-assistance consent or ring policy.
 
+> **Prototype only.** See also the separate [view-only screen-sharing slice](SCREEN_SHARE_PHASE4.md), which is not part of this location flow.
+>
 > **Prototype only.** The Android apps were compiled with non-working Firebase placeholders; the apps, Firestore rules, FCM and location services have not been tested on real devices. SOS, push notifications, location, background services and remote actions can fail or be delayed. This is not an emergency service or a substitute for calling emergency responders. Do not deploy on a family member's daily phone without a recovery plan, consent, device tests, rules-emulator tests and an independent security/privacy review.
 
 ## Behavior and consent

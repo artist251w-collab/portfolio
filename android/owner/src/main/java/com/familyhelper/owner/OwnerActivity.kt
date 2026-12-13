@@ -59,7 +59,7 @@ class OwnerActivity : ComponentActivity() {
             Text("Family Helper Owner", style = MaterialTheme.typography.headlineMedium)
             if (selected == null) {
                 Text("Help your family stay connected, with their permission.", style = MaterialTheme.typography.bodyLarge)
-                Text("Prototype: live screen viewing, remote control and identification photos are not available in this Android app yet.", style = MaterialTheme.typography.bodySmall)
+                Text("Prototype: live screen viewing is view-only; remote control, typing and identification photos are not available in this Android app yet.", style = MaterialTheme.typography.bodySmall)
             }
             if (error.isNotEmpty()) { Text(error, color = MaterialTheme.colorScheme.error); TextButton(onClick = { error = "" }) { Text("Dismiss") } }
             if (uid == null) {
@@ -139,6 +139,7 @@ class OwnerActivity : ComponentActivity() {
         Text("Family ${id.take(8)}…", style = MaterialTheme.typography.titleLarge)
         FamilyRow(id) { }
         Text("Location and assistance are available only with the phone user's separate consent. Phone status can be delayed or unavailable.", style = MaterialTheme.typography.bodySmall)
+        OwnerScreenSection(id, onError)
         OwnerLocationSection(id, onError)
         OwnerLostPhoneSection(id, onError)
         AssistOwnerSection(id, approved, onError)

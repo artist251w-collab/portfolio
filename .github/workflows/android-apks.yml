@@ -2,6 +2,8 @@ name: Build Family Helper test APKs
 
 on:
   workflow_dispatch:
+  pull_request:
+    types: [opened, synchronize, reopened]
   push:
     branches:
       - arena/f803f487-portfolio

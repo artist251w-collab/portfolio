@@ -97,7 +97,7 @@ class LockActivity : ComponentActivity() {
                 val actualLock = getSystemService(ActivityManager::class.java).lockTaskModeState != ActivityManager.LOCK_TASK_MODE_NONE
                 Text(if (maintenance) "Protection off — Owner maintenance" else if (actualLock) "Protected by Family Helper" else "Protection could not start; contact the owner.", style = MaterialTheme.typography.titleMedium)
                 Text("Managed by ${p.getString("manager", "Family member")}. This protection is visible and can be changed with the Owner PIN.")
-                Text("Location, lost-phone requests and remote assistance each have their own controls below. You can turn them off separately. This version does not include screen viewing, remote touch control or identification photos.", style = MaterialTheme.typography.bodySmall)
+                Text("Location, lost-phone requests and remote assistance each have their own controls below. You can turn them off separately. Screen sharing is optional and needs Android's approval for every session; remote touch control and identification photos are not included.", style = MaterialTheme.typography.bodySmall)
                 if (!NotificationManagerCompat.from(this@LockActivity).areNotificationsEnabled()) Text("Protection notifications are disabled in Android settings.", color = MaterialTheme.colorScheme.error)
                 Button(onClick = {
                     val id = LockPolicy.family(this@LockActivity)
@@ -111,7 +111,17 @@ class LockActivity : ComponentActivity() {
                     onRequestLocation = { locationPermissions.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)) },
                     onBackgroundSettings = { try { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) } catch (_: Exception) { } }
                 )
+                if (ScreenShare.active) {
+                    Surface(color = MaterialTheme.colorScheme.errorContainer, modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("Screen sharing with ${ScreenShare.managerName(this@LockActivity)}", style = MaterialTheme.typography.titleMedium)
+                            Text("Your screen is visible now. Android also shows its capture indicator.")
+                            Button(onClick = { ScreenShare.requestStop(this@LockActivity); version++ }) { Text("Stop sharing") }
+                        }
+                    }
+                }
                 LostPhoneSection()
+                ScreenShareSection()
                 AssistSection()
                 if (maintenance) {
                     Text("Owner maintenance is active. Settings and installation are available until protection is re-enabled.")

@@ -56,6 +56,7 @@ class OnboardingActivity : ComponentActivity() {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Family Helper Protection", style = MaterialTheme.typography.headlineMedium)
             Text("This phone is managed by $manager. With your agreement, Family Helper shows a visible protection notification, limits the phone to approved apps, and requires the owner's PIN before Settings, the app drawer or app installs and removals. You can request a change from the notification. Your family member can update the approved apps and PIN. This app does not view your screen or use the camera. Location sharing is separate and optional.")
+            Text("This build declares camera, microphone, SMS and call-log permissions, but it does not request or use them. It also declares settings and boot permissions without adding a settings-change or automatic location-restart feature. Location sharing remains separately optional.")
             Text("This device becomes fully managed during Android setup. If you do not agree, do not continue; remove management by factory resetting the device. A reset erases phone data.")
             if (!LockPolicy.owner(this@OnboardingActivity)) Text("Device Owner is not provisioned. Start again from a factory-reset phone and scan the provisioning QR.", color = MaterialTheme.colorScheme.error)
             OutlinedTextField(id, { id = it.trim() }, label = { Text("Family ID") }, modifier = Modifier.fillMaxWidth())

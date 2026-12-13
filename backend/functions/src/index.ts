@@ -7,6 +7,7 @@ import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { randomBytes, createHash } from 'crypto';
 import { validateAssistPayload, appIsApproved, authorizeAssistOwner, validEncryptedLocationEnvelope } from './assistValidation';
 import { parseLostRequest, validLostConsent } from './lostValidation';
+import { validScreenSessionRequest, screenConsentActive, validScreenFrame, canEndScreenSession } from './screenValidation';
 
 initializeApp();
 const db = getFirestore();
@@ -274,4 +275,73 @@ export const setLostPhoneRequest = onCall(async request => {
     pushed = true;
   } catch (e) { console.warn('Lost-phone request queued; push failed', e); }
   return { requestId, pushed };
+});
+
+/** The client decrypts frames; this rejects oversized or malformed ciphertext before it is stored. */
+async function verifyFrameBelongsToFamily(id: string, frame: Record<string, unknown>): Promise<string> {
+  const session = (await db.doc(`families/${id}/screenSession/current`).get()).data();
+  if (session?.active !== true || typeof session.sessionId !== 'string') throw new HttpsError('failed-precondition', 'No live screen-sharing session.');
+  if (!validScreenFrame(frame, { familyId: id, sessionId: session.sessionId })) throw new HttpsError('invalid-argument', 'Frame does not match the live session.');
+  return session.sessionId;
+}
+export const validateScreenFrame = onCall(async request => {
+  const elderUid = uid(request.auth);
+  const id = familyId(request.data?.familyId);
+  const frame = { sessionId: request.data?.sessionId, nonce: request.data?.nonce, ciphertext: request.data?.ciphertext };
+  const family = (await db.doc(`families/${id}`).get()).data();
+  if (family?.elderUid !== elderUid) throw new HttpsError('permission-denied', 'Not the paired phone.');
+  const sessionId = await verifyFrameBelongsToFamily(id, frame);
+  return { ok: true, sessionId };
+});
+
+// Phase 4 screen sharing: the phone's local consent epoch gates every session, and only the owner may
+// open one. Android still asks the phone user for capture approval; a server record is not proof of that.
+export const beginScreenSession = onCall(async request => {
+  const elderUid = uid(request.auth);
+  const id = familyId(request.data?.familyId);
+  let input;
+  try { input = validScreenSessionRequest(request.data); }
+  catch (e) { throw new HttpsError('invalid-argument', e instanceof Error ? e.message : 'Invalid request.'); }
+  const family = db.doc(`families/${id}`);
+  const sessionRef = family.collection('screenSession').doc('current');
+  await db.runTransaction(async tx => {
+    const [f, consent] = await Promise.all([tx.get(family), tx.get(family.collection('screenConsent').doc('current'))]);
+    if (f.data()?.elderUid !== elderUid) throw new HttpsError('permission-denied', 'Not the paired phone.');
+    if (!screenConsentActive(consent.data(), input.epoch)) throw new HttpsError('failed-precondition', 'Screen sharing permission is not active on this phone.');
+    const existing = await tx.get(sessionRef);
+    if (existing.data()?.active === true) throw new HttpsError('failed-precondition', 'Another screen-sharing session is already active.');
+    tx.set(sessionRef, { sessionId: input.sessionId, epoch: input.epoch, state: 'live', active: true, startedBy: 'elder', startedAt: FieldValue.serverTimestamp(), stoppedAt: FieldValue.delete(), stoppedBy: FieldValue.delete(), expiresAt: Timestamp.fromMillis(Date.now() + 30 * 60 * 1000) });
+  });
+  const status = (await family.collection('lockStatus').doc('current').get()).data();
+  if (status?.deviceToken) {
+    try { await getMessaging().send({ token: status.deviceToken, data: { kind: 'screen-session', familyId: id }, android: { priority: 'high', ttl: 60000 } }); }
+    catch (e) { console.warn('Screen-session status push failed', e); }
+  }
+  return { ok: true };
+});
+
+/** Either the paired phone or the paired owner can end a session; ending is never rate-limited by consent. */
+export const endScreenSession = onCall(async request => {
+  const caller = uid(request.auth);
+  const id = familyId(request.data?.familyId);
+  const family = db.doc(`families/${id}`);
+  const sessionRef = family.collection('screenSession').doc('current');
+  await db.runTransaction(async tx => {
+    const [f, session] = await Promise.all([tx.get(family), tx.get(sessionRef)]);
+    const member = f.data()?.ownerUid === caller || f.data()?.elderUid === caller;
+    if (!member) throw new HttpsError('permission-denied', 'Not part of this family.');
+    const viewer: 'owner' | 'elder' = f.data()?.ownerUid === caller ? 'owner' : 'elder';
+    // Ending twice is safe: an already-ended or missing session is not an error for a family member.
+    if (!canEndScreenSession(caller, f.data(), session.data(), viewer)) return;
+    tx.set(sessionRef, { active: false, state: 'ended', stoppedAt: FieldValue.serverTimestamp(), stoppedBy: viewer }, { merge: true });
+    // Session metadata only: no frame or screen content is kept in the history.
+    tx.set(family.collection('screenHistory').doc(String(session.data()?.sessionId)), { sessionId: session.data()?.sessionId, startedAt: session.data()?.startedAt ?? FieldValue.serverTimestamp(), endedAt: FieldValue.serverTimestamp(), stoppedBy: viewer }, { merge: true });
+  });
+  try { await db.doc(`families/${id}/screenFrame/current`).delete(); } catch (e) { console.warn('Screen frame cleanup failed', e); }
+  const status = (await family.collection('lockStatus').doc('current').get()).data();
+  if (status?.deviceToken) {
+    try { await getMessaging().send({ token: status.deviceToken, data: { kind: 'screen-session', familyId: id }, android: { priority: 'high', ttl: 60000 } }); }
+    catch (e) { console.warn('Screen-session stop push failed', e); }
+  }
+  return { ok: true };
 });

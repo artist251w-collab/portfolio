@@ -156,6 +156,40 @@ service cloud.firestore {
           && request.resource.data.createdAt == request.time;
         allow update, delete: if false;
       }
+      // Phase 4 screen sharing. The paired phone records local consent; sessions and frames are
+      // written only by trusted functions or the consented phone itself.
+      match /screenConsent/{doc} {
+        allow read: if (owner(id) || elder(id)) && doc == 'current';
+        allow create, update: if elder(id) && doc == 'current'
+          && request.resource.data.keys().hasOnly(['enabled', 'epoch', 'updatedAt'])
+          && request.resource.data.enabled is bool && request.resource.data.epoch is string
+          && request.resource.data.epoch.size() <= 36 && request.resource.data.updatedAt == request.time;
+        allow delete: if false;
+      }
+      match /screenEvents/{event} {
+        allow read: if owner(id) || elder(id);
+        allow create: if elder(id) && request.resource.data.keys().hasOnly(['type', 'message', 'createdAt'])
+          && request.resource.data.type in ['consent_on', 'consent_off', 'started', 'stopped', 'denied', 'error', 'ended']
+          && request.resource.data.message is string && request.resource.data.message.size() <= 300
+          && request.resource.data.createdAt == request.time;
+        allow update, delete: if false;
+      }
+      // Only callables create or end a session and stamp the consent epoch; the phone can only read it.
+      match /screenSession/{doc} {
+        allow read: if (owner(id) || elder(id)) && doc == 'current';
+        allow write: if false;
+      }
+      // A single overwritten encrypted frame; never a stored history of screens.
+      match /screenFrame/{doc} {
+        allow read: if (owner(id) || elder(id)) && doc == 'current';
+        allow create, update: if elder(id) && doc == 'current'
+          && request.resource.data.keys().hasOnly(['sessionId', 'nonce', 'ciphertext', 'createdAt'])
+          && request.resource.data.sessionId is string && request.resource.data.sessionId.matches('[a-f0-9-]{36}')
+          && request.resource.data.nonce is string && request.resource.data.nonce.size() <= 32
+          && request.resource.data.ciphertext is string && request.resource.data.ciphertext.size() <= 400000
+          && request.resource.data.createdAt == request.time;
+        allow delete: if elder(id);
+      }
       match /commands/{command} {
         allow read: if owner(id) || elder(id);
         allow update: if elder(id) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['completedAt']) && request.resource.data.completedAt == request.time && !('completedAt' in resource.data);
