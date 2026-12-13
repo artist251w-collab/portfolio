@@ -98,3 +98,11 @@ cd demo && python3 -m http.server 8000
 ```
 
 Then open http://localhost:8000. The two phone screens are wired together in the page, so pairing, SOS, location, change requests and lock can be tried without Firebase or an APK.
+
+### Cyber mode
+
+The demo header has a **◈ Cyber mode** toggle that restyles the whole console with a neon-on-black
+command-center theme (matrix rain, perspective grid, glass panels, glow). It lives entirely in
+`demo/cyber.css` plus a small canvas renderer and only toggles a `body.cyber` class, so no markup,
+state or behaviour changes. The preference is stored locally and animations are disabled when the
+device requests reduced motion. The Android apps are not affected.

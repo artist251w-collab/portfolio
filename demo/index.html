@@ -6,6 +6,7 @@
 <title>Family Phone Guard — interactive demo</title>
 <meta name="description" content="Clickable, self-contained demo of the consent-based Family Phone Guard elder and owner Android apps.">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="cyber.css">
 </head>
 <body>
 
@@ -22,7 +23,7 @@
         </p>
       </div>
     </div>
-    <button class="ghost" id="resetBtn" type="button">↺ Reset demo</button>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="ghost" id="cyberBtn" type="button" aria-pressed="false">◈ Cyber mode</button><button class="ghost" id="resetBtn" type="button">↺ Reset demo</button></div>
   </div>
 </div>
 
@@ -61,6 +62,21 @@
       <li>On the owner phone open <b>Lost phone</b> → <b>Lock phone</b>, then request an unlock from the elder phone.</li>
       <li>On the elder phone open <b>Owner options</b> and enter any 6 digits to see maintenance mode.</li>
     </ol>
+  </div>
+
+  <div class="note-card">
+    <h2>Cyber mode</h2>
+    <p>
+      The <b>&#9672; Cyber mode</b> button switches the whole console to the neon-on-black
+      command-center theme: matrix rain, a perspective grid, glass panels, glowing borders and
+      depth shadows. It is a pure CSS layer (<code>cyber.css</code>) &mdash; no markup, state or
+      behaviour changes, and every feature keeps working identically.
+    </p>
+    <p class="fine">
+      Your choice is remembered. With reduced-motion enabled, the rain, sweep and pulse
+      animations switch off automatically. It is not on the APK: the Android app keeps its
+      light interface.
+    </p>
   </div>
 
   <div class="note-card">
@@ -117,6 +133,7 @@
   build the APKs from the <a href="https://github.com/artist251w-collab/portfolio/actions/workflows/android-apks.yml">GitHub Actions workflow</a>
 </p>
 
+<canvas class="rain" id="rain" aria-hidden="true"></canvas>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
@@ -1007,11 +1024,86 @@
     if (el) setField(el.getAttribute('data-field'), el.value);
   });
 
+  document.getElementById('cyberBtn').addEventListener('click', function () { setCyber(!cyber.on); });
+
+  var resumeRain = null;
+  window.addEventListener('resize', function () {
+    clearTimeout(resumeRain);
+    resumeRain = setTimeout(function () { if (cyber.on) { sizeRain(); } }, 220);
+  });
+
+  var startCyber = false;
+  try { startCyber = localStorage.getItem('fpg-cyber') === '1'; } catch (e) {}
+  if (startCyber) setCyber(true);
+
   document.getElementById('resetBtn').addEventListener('click', function () {
     state = freshState();
     render();
     toast('Demo reset.');
   });
+
+  /* ---------------- cyber mode (visual theme only) ---------------- */
+  var cyber = { on: false, raf: 0, columns: [], drops: [], last: 0 };
+
+  function reducedMotion() {
+    return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  }
+
+  function sizeRain() {
+    var canvas = document.getElementById('rain');
+    if (!canvas) return;
+    var dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    canvas.width = Math.floor(window.innerWidth * dpr);
+    canvas.height = Math.floor(window.innerHeight * dpr);
+    var fontSize = 14 * dpr;
+    var columns = Math.max(1, Math.floor(canvas.width / fontSize));
+    cyber.columns = [];
+    cyber.drops = [];
+    for (var i = 0; i < columns; i++) {
+      cyber.columns.push({ x: i * fontSize, y: Math.random() * canvas.height, speed: (0.55 + Math.random() * 1.35) * dpr });
+      cyber.drops.push(Math.random() < 0.08 ? '▪' : 'アナコシト');
+    }
+    cyber.fontSize = fontSize;
+  }
+
+  function drawRain(ts) {
+    if (!cyber.on) return;
+    var canvas = document.getElementById('rain');
+    if (!canvas) return;
+    // cap the frame rate so this stays cheap on laptops and phones
+    if (ts - cyber.last < 55) { cyber.raf = requestAnimationFrame(drawRain); return; }
+    cyber.last = ts;
+    var ctx = canvas.getContext('2d');
+    ctx.fillStyle = 'rgba(3, 3, 3, 0.16)';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.font = Math.round(cyber.fontSize) + 'px ui-monospace, Menlo, monospace';
+    for (var i = 0; i < cyber.columns.length; i++) {
+      var col = cyber.columns[i];
+      var lead = Math.random() < 0.03;
+      ctx.fillStyle = lead ? 'rgba(255,0,51,0.75)' : 'rgba(0,255,65,0.32)';
+      ctx.fillText(cyber.drops[i], col.x, col.y);
+      col.y += col.speed * 9;
+      if (col.y > canvas.height + 40) { col.y = -30; col.speed = (0.55 + Math.random() * 1.35); }
+    }
+    cyber.raf = requestAnimationFrame(drawRain);
+  }
+
+  function setCyber(on) {
+    cyber.on = on;
+    document.body.classList.toggle('cyber', on);
+    var btn = document.getElementById('cyberBtn');
+    if (btn) {
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      btn.textContent = on ? '◈ Cyber mode — on' : '◈ Cyber mode';
+    }
+    try { localStorage.setItem('fpg-cyber', on ? '1' : '0'); } catch (e) {}
+    cancelAnimationFrame(cyber.raf);
+    if (on && !reducedMotion()) {
+      sizeRain();
+      cyber.raf = requestAnimationFrame(drawRain);
+    }
+    render();
+  }
 
   /* heartbeat: last seen + slow battery drain so status feels live */
   setInterval(function () {
