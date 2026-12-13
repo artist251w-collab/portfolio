@@ -58,8 +58,40 @@ object LockPolicy {
             }
             val component = intent?.resolveActivity(c.packageManager)
             if (intent == null || component == null || !safePackage(c, component.packageName)) null
-            else (if (id.startsWith("pkg:")) id.removePrefix("pkg:") else id.replaceFirstChar { it.uppercase() }) to intent.setPackage(component.packageName)
+            else label(c, id) to intent.setPackage(component.packageName)
         }.sortedBy { it.first }
+    }
+    private fun builtInPackage(c: Context, id: String): String? = when (id) {
+        "whatsapp" -> "com.whatsapp"; "youtube" -> "com.google.android.youtube"; "phone" -> Intent(Intent.ACTION_DIAL).resolveActivity(c.packageManager)?.packageName
+        else -> null
+    }
+    private fun builtInLaunchable(c: Context, id: String): Boolean = intents(c).any { it.first.equals(id, ignoreCase = true) } || id == "phone"
+    private fun packageManagerLaunchable(c: Context, pkg: String): Boolean = c.packageManager.getLaunchIntentForPackage(pkg) != null
+    private fun safeApproved(c: Context, id: String): Boolean {
+        val pkg = if (id.startsWith("pkg:")) id.removePrefix("pkg:") else builtInPackage(c, id) ?: return false
+        return pkg.matches(Regex("[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z0-9_]+)+")) && safePackage(c, pkg)
+    }
+    /** Every normal launchable app on this phone, excluding this app, Settings, stores and installers. */
+    fun catalog(c: Context): List<Pair<String, String>> {
+        val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        @Suppress("DEPRECATION") val resolved = c.packageManager.queryIntentActivities(launcher, 0)
+        val seen = mutableSetOf<String>()
+        return resolved.mapNotNull { item ->
+            val pkg = item.activityInfo.packageName
+            if (pkg == c.packageName || !seen.add(pkg) || !safePackage(c, pkg)) return@mapNotNull null
+            val label = try { item.loadLabel(c.packageManager).toString().take(60) } catch (_: Exception) { pkg }
+            "pkg:$pkg" to label
+        }.sortedBy { it.second.lowercase() }.take(60)
+    }
+    suspend fun publishCatalog(c: Context) {
+        val id = family(c)
+        if (id.isBlank() || !prefs(c).getBoolean("ready", false)) return
+        val items = catalog(c).map { mapOf("id" to it.first, "label" to it.second) }
+        FirebaseFirestore.getInstance().document("families/$id/appCatalog/current").set(mapOf("apps" to items, "updatedAt" to FieldValue.serverTimestamp())).await()
+    }
+    fun label(c: Context, id: String): String {
+        val catalog = try { JSONObject(prefs(c).getString("catalog", "{}") ?: "{}") } catch (_: Exception) { JSONObject() }
+        return catalog.optString(id).takeIf { it.isNotBlank() } ?: if (id.startsWith("pkg:")) id.removePrefix("pkg:") else id.replaceFirstChar { it.uppercase() }
     }
     fun deviceLaunchers(c: Context): List<Pair<String, Intent>> {
         val query = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
@@ -77,6 +109,7 @@ object LockPolicy {
     fun applyManagedPolicy(c: Context) {
         if (!owner(c) || !prefs(c).getBoolean("consent", false)) return
         val dpm = c.getSystemService(DevicePolicyManager::class.java); val a = admin(c)
+        // NoLockTask access for the catalog packages is not granted: only the approved set may launch.
         val packages = (intents(c).mapNotNull { it.second.resolveActivity(c.packageManager)?.packageName } + c.packageName).distinct()
         dpm.setLockTaskPackages(a, packages.toTypedArray())
         dpm.setLockTaskFeatures(a, DevicePolicyManager.LOCK_TASK_FEATURE_HOME or DevicePolicyManager.LOCK_TASK_FEATURE_NOTIFICATIONS or DevicePolicyManager.LOCK_TASK_FEATURE_SYSTEM_INFO)
@@ -122,9 +155,23 @@ object LockPolicy {
         val ciphertext = doc.getString("pinCiphertext") ?: error("Missing encrypted PIN")
         val verifier = decodeVerifier(id, p.getString("key", "") ?: "", nonce, ciphertext)
         val raw = doc.get("approved") as? List<*> ?: error("Missing app list")
-        require(raw.size <= 30 && raw.all { it is String && it.length <= 259 })
-        val approved = raw.filterIsInstance<String>().toMutableSet().apply { add("phone") }
-        p.edit().putString("pinSalt", verifier.getString("salt")).putString("pinHash", verifier.getString("hash")).putString("approved", JSONArray(approved.toList()).toString()).apply()
+        require(raw.size <= 60 && raw.all { it is String && it.length <= 259 })
+        // App discovery is the paired owner's list of installed apps; only normal launchable apps that
+        // pass the same safety filter as manually entered packages are shown.
+        val catalogRaw = doc.get("appCatalog") as? List<*> ?: emptyList<Any>()
+        require(catalogRaw.size <= 200)
+        val catalog = catalogRaw.mapNotNull { entry ->
+            val map = entry as? Map<*, *> ?: return@mapNotNull null
+            val id = map["id"] as? String ?: return@mapNotNull null
+            val label = (map["label"] as? String)?.take(60) ?: return@mapNotNull null
+            val pkg = if (id.startsWith("pkg:")) id.removePrefix("pkg:") else null
+            val launchable = if (pkg == null) builtInLaunchable(c, id) else packageManagerLaunchable(c, pkg)
+            if (!launchable || !safePackage(c, pkg ?: builtInPackage(c, id) ?: return@mapNotNull null)) null else id to label
+        }.distinctBy { it.first }.take(60)
+        val allowedIds = catalog.map { it.first }.toSet() + "phone"
+        val approved = raw.filterIsInstance<String>().filter { it == "phone" || (it in allowedIds && safeApproved(c, it)) }.toMutableSet().apply { add("phone") }
+        val names = JSONObject().put("approved", JSONArray(approved.toList())).put("labels", JSONObject(catalog.toMap()))
+        p.edit().putString("pinSalt", verifier.getString("salt")).putString("pinHash", verifier.getString("hash")).putString("approved", names.getString("approved")).putString("catalog", names.getString("labels")).apply()
         // During setup, Android must finish the provisioning wizard before kiosk policy is applied.
         if (p.getBoolean("ready", false)) { applyManagedPolicy(c); try { reportStatus(c) } catch (_: Exception) { /* Status will retry on the next sync. */ } }
         c.sendBroadcast(Intent(REFRESH).setPackage(c.packageName))

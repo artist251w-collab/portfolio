@@ -15,7 +15,7 @@ import kotlinx.coroutines.tasks.await
 import com.google.firebase.messaging.RemoteMessage
 
 class PolicyWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
-    override suspend fun doWork(): Result = try { LockPolicy.sync(applicationContext); Assist.publishStatus(applicationContext); Assist.enqueuePending(applicationContext); LostPhone.publishConsent(applicationContext); LostPhone.enqueue(applicationContext); ScreenShare.publishConsent(applicationContext); stopStaleSessions(); Result.success() } catch (_: Exception) { Result.retry() }
+    override suspend fun doWork(): Result = try { LockPolicy.sync(applicationContext); Assist.publishStatus(applicationContext); Assist.enqueuePending(applicationContext); LostPhone.publishConsent(applicationContext); LostPhone.enqueue(applicationContext); ScreenShare.publishConsent(applicationContext); try { LockPolicy.publishCatalog(applicationContext) } catch (_: Exception) { }; stopStaleSessions(); Result.success() } catch (_: Exception) { Result.retry() }
     /** If the server says no session is live, a capture that lost its connection must not linger. */
     private suspend fun stopStaleSessions() {
         val family = LockPolicy.family(applicationContext)

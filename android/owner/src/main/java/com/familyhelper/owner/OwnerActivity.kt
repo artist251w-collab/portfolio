@@ -111,6 +111,8 @@ class OwnerActivity : ComponentActivity() {
         var custom by remember(id) { mutableStateOf("") }; var apkUrl by remember(id) { mutableStateOf("") }; var checksum by remember(id) { mutableStateOf("") }; var manager by remember(id) { mutableStateOf("Family member") }
         var qr by remember(id) { mutableStateOf<Bitmap?>(null) }; var pairingDetails by remember(id) { mutableStateOf("") }; var showSecrets by remember(id) { mutableStateOf(false) }; var message by remember(id) { mutableStateOf("") }
         var requests by remember(id) { mutableStateOf(emptyList<Pair<String, String>>()) }
+        var catalog by remember(id) { mutableStateOf(emptyMap<String, String>()) }
+        var showAll by remember(id) { mutableStateOf(false) }
         LaunchedEffect(id) {
             try {
                 val doc = db.document("families/$id/appLock/policy").get().await()
@@ -122,18 +124,26 @@ class OwnerActivity : ComponentActivity() {
         }
         DisposableEffect(id) {
             val listener = db.collection("families/$id/lockRequests").addSnapshotListener { snap, _ -> requests = snap?.documents?.map { it.id to (it.getString("decision") ?: "pending") } ?: emptyList() }
-            onDispose { listener.remove() }
+            val catalogListener = db.document("families/$id/appCatalog/current").addSnapshotListener { snap, _ ->
+                catalog = (snap?.get("apps") as? List<*>)?.mapNotNull { entry ->
+                    val map = entry as? Map<*, *> ?: return@mapNotNull null
+                    val appId = map["id"] as? String ?: return@mapNotNull null
+                    appId to ((map["label"] as? String)?.take(60) ?: appId.removePrefix("pkg:"))
+                }?.toMap() ?: emptyMap()
+            }
+            onDispose { listener.remove(); catalogListener.remove() }
         }
         suspend fun savePolicy(): Boolean {
             if (!loaded) return false
             val submittedPin = pin
             val newPin = submittedPin.isNotEmpty()
             if ((newPin && (!submittedPin.matches(Regex("[0-9]{6}")) || submittedPin != confirm)) || (!newPin && (existingNonce == null || existingCipher == null))) { onError("Enter and confirm a 6-digit PIN."); return false }
-            if (approved.size > 30) { onError("Use at most 30 approved app entries."); return false }
+            if (approved.size > 60) { onError("Use at most 60 approved app entries."); return false }
             val key = OwnerCrypto.getKey(this@OwnerActivity, uid, id)
             if (newPin && key == null) { onError("This owner's local family key is missing. Recovery/re-enrollment is required."); return false }
             val pair: Pair<String, String> = if (newPin) withContext(Dispatchers.Default) { OwnerCrypto.sealPin(submittedPin, key!!, id) } else (existingNonce!! to existingCipher!!)
-            db.document("families/$id/appLock/policy").set(mapOf("approved" to approved, "pinNonce" to pair.first, "pinCiphertext" to pair.second, "updatedAt" to FieldValue.serverTimestamp())).await()
+            val catalogEntries = catalog.filterKeys { it.startsWith("pkg:") }.map { (appId, labelText) -> mapOf("id" to appId, "label" to labelText) }
+            db.document("families/$id/appLock/policy").set(mapOf("approved" to approved, "appCatalog" to catalogEntries, "pinNonce" to pair.first, "pinCiphertext" to pair.second, "updatedAt" to FieldValue.serverTimestamp())).await()
             existingNonce = pair.first; existingCipher = pair.second; if (pin == submittedPin) { pin = ""; confirm = "" }; return true
         }
         Text("Family ${id.take(8)}…", style = MaterialTheme.typography.titleLarge)
@@ -146,12 +156,22 @@ class OwnerActivity : ComponentActivity() {
         HorizontalDivider()
         Text("Phone protection settings", style = MaterialTheme.typography.titleLarge)
         Text("Approved apps", style = MaterialTheme.typography.titleMedium)
+        Text("Apps come from the phone's own list of installed apps. Settings, Play Store, installers and permission screens are always excluded so the removal protection is not weakened.", style = MaterialTheme.typography.bodySmall)
+        Text("The phone publishes up to 60 ordinary launchable apps; the approved list is capped at 60.", style = MaterialTheme.typography.bodySmall)
         defaults.forEach { app -> Row { Checkbox(approved.contains(app), { checked -> approved = if (checked) (approved + app).distinct() else approved - app }, enabled = app != "phone"); Text(app.replaceFirstChar { it.uppercase() } + if (app == "phone") " (required)" else "") } }
-        approved.filter { it.startsWith("pkg:") }.forEach { app -> Row { Text(app.removePrefix("pkg:"), modifier = Modifier.weight(1f)); TextButton(onClick = { approved = approved - app }) { Text("Remove") } } }
-        OutlinedTextField(custom, { custom = it.trim() }, label = { Text("Additional Android package name") }, modifier = Modifier.fillMaxWidth())
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { showAll = !showAll }) { Text(if (showAll) "Hide installed apps" else "Choose from installed apps (${catalog.size})") }
+            TextButton(onClick = { approved = approved.filter { it == "phone" } + catalog.keys.filter { approved.contains(it) } }) { Text("Keep selected") }
+        }
+        if (showAll) {
+            if (catalog.isEmpty()) Text("No app list from the phone yet. Open Family Helper on the phone once while it is online.")
+            catalog.entries.sortedBy { it.value.lowercase() }.forEach { (appId, labelText) -> Row { Checkbox(approved.contains(appId), { checked -> approved = if (checked) (approved + appId).distinct() else approved - appId }); Text(labelText, modifier = Modifier.weight(1f)) } }
+        }
+        approved.filter { it.startsWith("pkg:") }.forEach { app -> Row { Text(catalog[app] ?: app.removePrefix("pkg:"), modifier = Modifier.weight(1f)); TextButton(onClick = { approved = approved - app }) { Text("Remove") } } }
+        OutlinedTextField(custom, { custom = it.trim() }, label = { Text("Or type an Android package name") }, modifier = Modifier.fillMaxWidth())
         Button(onClick = {
             if (custom.matches(Regex("[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z0-9_]+)+")) && custom.length <= 255) { approved = (approved + "pkg:$custom").distinct(); custom = "" } else onError("Enter a valid Android package name.")
-        }) { Text("Add app") }
+        }) { Text("Add typed app") }
         Text("Owner PIN", style = MaterialTheme.typography.titleMedium)
         Text("Enter a new 6-digit PIN to set or change it; leave blank to keep the current PIN.")
         OutlinedTextField(pin, { pin = it.filter(Char::isDigit).take(6) }, enabled = !saving, label = { Text("New PIN") }, visualTransformation = PasswordVisualTransformation())

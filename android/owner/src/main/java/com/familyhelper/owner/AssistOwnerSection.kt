@@ -55,7 +55,7 @@ import java.text.DateFormat
     Text(if (!recent) "Status stale or unavailable" else if (!assistEnabled) "Remote assistance off" else if (ringing) "Ringing" else if (locked) "Screen locked" else "Keyguard unlocked / idle")
     Text("Status is based on the phone's last report, not a real-time guarantee. The phone user must enable remote assistance.", style = MaterialTheme.typography.bodySmall)
     Text("Choose an approved app (save policy changes first):")
-    approvedApps.forEach { app -> Row {
+    approvedApps.sortedBy { it.lowercase() }.forEach { app -> Row {
         RadioButton(selected = selected == app, onClick = { selected = app })
         Text(app.removePrefix("pkg:"), modifier = Modifier.padding(top = 12.dp))
     } }

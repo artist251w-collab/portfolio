@@ -22,10 +22,20 @@ service cloud.firestore {
       match /appLock/{doc} {
         allow read: if (owner(id) || elder(id)) && doc == 'policy';
         allow create, update: if owner(id) && doc == 'policy'
-          && request.resource.data.keys().hasOnly(['approved', 'pinNonce', 'pinCiphertext', 'updatedAt'])
-          && request.resource.data.approved is list && request.resource.data.approved.size() <= 30
+          && request.resource.data.keys().hasOnly(['approved', 'appCatalog', 'pinNonce', 'pinCiphertext', 'updatedAt'])
+          && request.resource.data.approved is list && request.resource.data.approved.size() <= 60
+          && (!('appCatalog' in request.resource.data) || (request.resource.data.appCatalog is list && request.resource.data.appCatalog.size() <= 60))
           && request.resource.data.pinNonce is string && request.resource.data.pinNonce.size() <= 32
           && request.resource.data.pinCiphertext is string && request.resource.data.pinCiphertext.size() <= 1024
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if false;
+      }
+      // Installed-app catalog reported by the phone so the owner can choose from real apps.
+      match /appCatalog/{doc} {
+        allow read: if (owner(id) || elder(id)) && doc == 'current';
+        allow create, update: if elder(id) && doc == 'current'
+          && request.resource.data.keys().hasOnly(['apps', 'updatedAt'])
+          && request.resource.data.apps is list && request.resource.data.apps.size() <= 60
           && request.resource.data.updatedAt == request.time;
         allow delete: if false;
       }
