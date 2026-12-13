@@ -88,3 +88,13 @@ The Android launcher offers Call, WhatsApp, Camera, Photos and SOS. With Device 
 ## Verification in this repository
 
 `cd backend/functions && npm ci && npm run build` type-checks the functions. Native builds require Android/iOS SDKs and project-specific Firebase configuration; device, APNs, rules-emulator, accessibility, kiosk escape and security testing remain necessary. This repository does not include credentials or a configured Firebase project.
+
+## Interactive web demo
+
+`demo/` contains a self-contained, clickable preview of both apps (no build step, no network calls). Run it locally with:
+
+```sh
+cd demo && python3 -m http.server 8000
+```
+
+Then open http://localhost:8000. The two phone screens are wired together in the page, so pairing, SOS, location, change requests and lock can be tried without Firebase or an APK.

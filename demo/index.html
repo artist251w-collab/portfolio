@@ -1,0 +1,821 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Family Phone Guard — interactive demo</title>
+<meta name="description" content="Clickable, self-contained demo of the consent-based Family Phone Guard elder and owner Android apps.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="site">
+  <div class="site-inner">
+    <div class="site-title">
+      <div class="mark" aria-hidden="true"></div>
+      <div>
+        <h1>Family Phone Guard <span class="pill">Interactive demo</span></h1>
+        <p class="lede">
+          A working preview of the two consent-based Android apps: the <b>elder app</b> on the family member's
+          phone and the <b>owner app</b> on yours. Everything below runs on this page — no account, no Firebase,
+          no real data. The apps share one simulated family link, so actions on either phone show up on the other.
+        </p>
+      </div>
+    </div>
+    <button class="ghost" id="resetBtn" type="button">↺ Reset demo</button>
+  </div>
+</div>
+
+<div class="phones">
+  <div class="phone-col">
+    <div class="tag elder">Elder app · the family member's phone</div>
+    <div class="phone">
+      <div class="notch" aria-hidden="true"></div>
+      <div class="app" id="elderApp"></div>
+    </div>
+    <p class="cap">
+      This is what the phone user sees. Protection, location sharing and every request are visible here,
+      and each one can be turned off on this phone.
+    </p>
+  </div>
+
+  <div class="phone-col">
+    <div class="tag owner">Owner app · your phone</div>
+    <div class="phone">
+      <div class="notch" aria-hidden="true"></div>
+      <div class="app owner" id="ownerApp"></div>
+    </div>
+    <p class="cap">
+      Sign in, open the family phone, and try SOS alerts, location, approved apps, change requests and lock.
+    </p>
+  </div>
+</div>
+
+<div class="notes">
+  <div class="note-card">
+    <h2>Try this (60 seconds)</h2>
+    <ol class="steps">
+      <li>On the <b>elder</b> phone: tick the consent boxes, then tap <b>Pair this phone</b>.</li>
+      <li>Tap the red <b>SOS</b> button — the alert appears on the <b>owner</b> phone.</li>
+      <li>Turn on <b>Share my location</b> on the elder phone, then look at <b>Location</b> on the owner phone.</li>
+      <li>On the owner phone open <b>Lost phone</b> → <b>Lock phone</b>, then request an unlock from the elder phone.</li>
+      <li>On the elder phone open <b>Owner options</b> and enter any 6 digits to see maintenance mode.</li>
+    </ol>
+  </div>
+
+  <div class="note-card">
+    <h2>What the real APK implements</h2>
+    <ul class="steps">
+      <li>Visible protection notification and a Device Owner kiosk limited to approved apps.</li>
+      <li>Owner PIN for settings, app drawer and install/uninstall changes, with attempt cooldown.</li>
+      <li>SOS alerts, plus optional location the phone user starts and stops themselves.</li>
+      <li>AES-256-GCM encryption of alerts and location, using a key that never leaves the phones.</li>
+      <li>Change requests the owner can approve or deny, and best-effort lost-phone actions.</li>
+    </ul>
+  </div>
+
+  <div class="note-card">
+    <h2>What this demo does not show</h2>
+    <p>
+      Firebase and the backend aren't running here, so nothing is sent anywhere — the two phones are wired
+      together inside this page. Notifications are simulated, the map is an illustrative drawing (no map
+      provider is contacted), and per-session screen assistance isn't included because it needs Android's own
+      screen-share approval dialog. App locking only works on a device provisioned as Device Owner.
+    </p>
+  </div>
+
+  <div class="note-card">
+    <h2>Safety boundaries</h2>
+    <p>
+      No SMS, call log, microphone, keystroke, hidden-icon or remote-camera code exists in either app. The
+      phone user can see every active feature and stop it. Location and protection are opt-in during setup,
+      and the APK is a debug-signed test build for dedicated test phones — not a Play Store release and not
+      ready for an everyday phone.
+    </p>
+    <p class="fine">
+      Read <a href="https://github.com/artist251w-collab/portfolio/blob/arena/8be0c2c7-portfolio/BUILD_APK.md">BUILD_APK.md</a>
+      before installing anything.
+    </p>
+  </div>
+</div>
+
+<p class="foot">
+  Family Phone Guard prototype · demo runs entirely in this page ·
+  build the APKs from the <a href="https://github.com/artist251w-collab/portfolio/actions/workflows/android-apks.yml">GitHub Actions workflow</a>
+</p>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ---------------- icons ---------------- */
+  var PATHS = {
+    phone: '<path d="M6.6 3.6h2.9l1.4 3.6-1.9 1.3a11.4 11.4 0 0 0 5.5 5.5l1.3-1.9 3.6 1.4v2.9a1.9 1.9 0 0 1-2.1 1.9A15.8 15.8 0 0 1 4.7 5.7a1.9 1.9 0 0 1 1.9-2.1Z"/>',
+    chat: '<path d="M21 11.5a8.2 8.2 0 0 1-8.4 8.2 9 9 0 0 1-3.3-.6L4 21l1.9-4.6A8.2 8.2 0 1 1 21 11.5Z"/>',
+    camera: '<path d="M4 8.5h3l1.4-2h6.2l1.4 2h3A1.5 1.5 0 0 1 20.5 10v8A1.5 1.5 0 0 1 19 19.5H4A1.5 1.5 0 0 1 2.5 18v-8A1.5 1.5 0 0 1 4 8.5Z"/><circle cx="11.5" cy="14" r="3.2"/>',
+    gallery: '<rect x="3" y="4.5" width="17" height="15" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="m4 17 4.7-4.4a1.5 1.5 0 0 1 2 0L15 17"/><path d="m13.5 13.5 2.2-2a1.5 1.5 0 0 1 2 0L20 13.9"/>',
+    message: '<rect x="3" y="5" width="18" height="12.5" rx="2.6"/><path d="m7.5 17.5-1.5 3 4.2-3"/><path d="M7.5 9.5h9M7.5 13h6"/>',
+    play: '<rect x="3" y="5.5" width="18" height="13" rx="3.4"/><path d="m10.4 9.3 4.4 2.7-4.4 2.7Z"/>',
+    shield: '<path d="M12 3.2 19 6v5.6c0 4.1-2.8 7.4-7 9.2-4.2-1.8-7-5.1-7-9.2V6Z"/><path d="m9.2 12.1 2 2 3.6-3.7"/>',
+    lock: '<rect x="4.8" y="10.2" width="14.4" height="10" rx="2.4"/><path d="M8.4 10.2V7.8a3.6 3.6 0 0 1 7.2 0v2.4"/><path d="M12 14.4v2.2"/>',
+    bell: '<path d="M6.2 16.5v-4.6a5.8 5.8 0 0 1 11.6 0v4.6l1.5 2H4.7Z"/><path d="M10 20.4a2.2 2.2 0 0 0 4 0"/>',
+    pin: '<path d="M12 21s6.2-5.3 6.2-10.2a6.2 6.2 0 1 0-12.4 0C5.8 15.7 12 21 12 21Z"/><circle cx="12" cy="10.6" r="2.4"/>',
+    back: '<path d="M14.8 5.5 8.3 12l6.5 6.5"/>',
+    battery: '<rect x="2.6" y="8.2" width="15.6" height="7.6" rx="2.2"/><path d="M20.4 11v2"/>',
+    signal: '<path d="M4 19v-3M9 19v-6M14 19V9M19 19V5"/>',
+    wifi: '<path d="M4 9.4a12 12 0 0 1 16 0"/><path d="M6.7 12.5a8 8 0 0 1 10.6 0"/><path d="M9.5 15.7a4 4 0 0 1 5 0"/><circle cx="12" cy="19" r="1"/>',
+    key: '<circle cx="8" cy="15.6" r="3.4"/><path d="m10.5 13.2 8-8M16 5.6l2.4 2.4M13.6 8.4l2 2"/>',
+    check: '<path d="m5 12.7 4.3 4.3L19 7.4"/>',
+    x: '<path d="M6.4 6.4l11.2 11.2M17.6 6.4 6.4 17.6"/>',
+    refresh: '<path d="M20 11.5a8 8 0 1 0-2.3 6.4"/><path d="M20 5.4v6h-6"/>',
+    directions: '<path d="m12 3.4 8.6 8.6-8.6 8.6L3.4 12Z"/><path d="m9.8 14.2v-2.6a1.6 1.6 0 0 1 1.6-1.6h3.4"/><path d="m12.9 8.4 2 1.6-2 1.6"/>',
+    ring: '<path d="M6.6 3.6h2.9l1.4 3.6-1.9 1.3a11.4 11.4 0 0 0 5.5 5.5l1.3-1.9 3.6 1.4v2.9a1.9 1.9 0 0 1-2.1 1.9A15.8 15.8 0 0 1 4.7 5.7a1.9 1.9 0 0 1 1.9-2.1Z"/><path d="M15.4 3.2a5.4 5.4 0 0 1 5.4 5.4"/>',
+    send: '<path d="M20.5 4 3.8 10.7l6.2 2.4M20.5 4 14 20.2l-4-7.1M20.5 4 10 13.1"/>',
+    user: '<circle cx="12" cy="8.4" r="3.8"/><path d="M4.8 20.2a7.4 7.4 0 0 1 14.4 0"/>',
+    clock: '<circle cx="12" cy="12" r="8.2"/><path d="M12 7.6V12l3 1.9"/>',
+    alert: '<path d="M12 3.8 21.2 20H2.8Z"/><path d="M12 9.4v4.4"/><circle cx="12" cy="16.9" r=".9" fill="currentColor" stroke="none"/>',
+    spark: '<path d="M12 3.4v3M12 17.6v3M3.4 12h3M17.6 12h3M6 6l2.1 2.1M15.9 15.9 18 18M18 6l-2.1 2.1M8.1 15.9 6 18"/>',
+    settings: '<circle cx="12" cy="12" r="3.1"/><path d="M19.4 14.4a1.6 1.6 0 0 0 .3 1.8l.1.1a1.9 1.9 0 1 1-2.7 2.7l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5v.2a1.9 1.9 0 1 1-3.8 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a1.9 1.9 0 1 1-2.7-2.7l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H4a1.9 1.9 0 1 1 0-3.8h.2a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a1.9 1.9 0 1 1 2.7-2.7l.1.1a1.6 1.6 0 0 0 1.8.3h.1a1.6 1.6 0 0 0 1-1.5V4a1.9 1.9 0 1 1 3.8 0v.2a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a1.9 1.9 0 1 1 2.7 2.7l-.1.1a1.6 1.6 0 0 0-.3 1.8v.1a1.6 1.6 0 0 0 1.5 1h.2a1.9 1.9 0 1 1 0 3.8h-.2a1.6 1.6 0 0 0-1.5 1Z"/>',
+    store: '<path d="M4.4 8.6h15.2l-1.3 10.2a2 2 0 0 1-2 1.7H7.7a2 2 0 0 1-2-1.7Z"/><path d="M8.6 8.6V7a3.4 3.4 0 0 1 6.8 0v1.6"/>',
+    unlock: '<rect x="4.8" y="10.2" width="14.4" height="10" rx="2.4"/><path d="M8.4 10.2V7.8a3.6 3.6 0 0 1 6.9-1.3"/>'
+  };
+
+  function icon(name, cls) {
+    return '<span class="ico ' + (cls || '') + '" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" ' +
+      'stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' +
+      (PATHS[name] || '') + '</svg></span>';
+  }
+
+  /* ---------------- state ---------------- */
+  var PHONE = 'Mom\u2019s phone';
+  var ALL_APPS = [
+    { id: 'phone', label: 'Phone', icon: 'phone', color: '#0f766e', required: true },
+    { id: 'whatsapp', label: 'WhatsApp', icon: 'chat', color: '#16a34a' },
+    { id: 'camera', label: 'Camera', icon: 'camera', color: '#334155' },
+    { id: 'photos', label: 'Photos', icon: 'gallery', color: '#d97706' },
+    { id: 'messages', label: 'Messages', icon: 'message', color: '#2563eb' },
+    { id: 'youtube', label: 'YouTube', icon: 'play', color: '#dc2626' }
+  ];
+
+  function freshState() {
+    return {
+      elderScreen: 'onboard',       // onboard | home
+      consent: false,
+      locationConsent: false,
+      linked: false,
+      protection: true,
+      maintenance: false,
+      locked: false,
+      locationSharing: false,
+      approved: ALL_APPS.map(function (a) { return a.id; }),
+      sos: [],
+      requests: [],
+      log: [],
+      battery: 72,
+      lastSeen: Date.now(),
+      pinBuffer: '',
+      pinOpen: false,
+      ownerSignedIn: false,
+      ownerView: 'families',        // families | detail
+      ownerTab: 'status',           // status | apps | location | lost
+      email: 'parent@example.com',
+      password: 'demo1234',
+      ownerPinSet: false,
+      customPkg: '',
+      message: ''
+    };
+  }
+
+  var state = freshState();
+  var toastTimer = null;
+
+  function log(text) {
+    state.log.unshift({ at: Date.now(), text: text });
+    state.log = state.log.slice(0, 12);
+  }
+
+  function toast(text) {
+    var el = document.getElementById('toast');
+    el.textContent = text;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove('show'); }, 3400);
+  }
+
+  function fmtTime(ts) {
+    var d = new Date(ts);
+    var h = d.getHours(), m = d.getMinutes();
+    var ap = h >= 12 ? 'PM' : 'AM';
+    h = h % 12; if (h === 0) h = 12;
+    return h + ':' + (m < 10 ? '0' : '') + m + ' ' + ap;
+  }
+
+  function ago(ts) {
+    var s = Math.max(0, Math.round((Date.now() - ts) / 1000));
+    if (s < 15) return 'just now';
+    if (s < 60) return s + ' s ago';
+    var m = Math.round(s / 60);
+    if (m < 60) return m + ' min ago';
+    var h = Math.round(m / 60);
+    return h + ' h ago';
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function approvedSet() { return state.approved.indexOf('phone') === -1 ? state.approved.concat('phone') : state.approved; }
+
+  function statusBar() {
+    return '<div class="statusbar"><span>9:41</span><span class="status-icons">' +
+      '<span class="ico">' + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19v-3M9 19v-6M14 19V9M19 19V5"/></svg>' + '</span>' +
+      '<span class="ico">' + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9.4a12 12 0 0 1 16 0"/><path d="M6.7 12.5a8 8 0 0 1 10.6 0"/><path d="M9.5 15.7a4 4 0 0 1 5 0"/><circle cx="12" cy="19" r="1" fill="currentColor"/></svg>' + '</span>' +
+      '<span style="font-weight:800;font-size:11px">' + state.battery + '%</span>' +
+      icon('battery') + '</span></div>';
+  }
+
+  function ribbon() {
+    return '<div class="demo-ribbon">Interactive demo \u00b7 nothing leaves this page</div>';
+  }
+
+  /* ---------------- elder app ---------------- */
+  function renderElder() {
+    var app = document.getElementById('elderApp');
+    var html = statusBar() + ribbon() + '<div class="screen">';
+
+    if (state.elderScreen === 'onboard') {
+      html += elderOnboard();
+    } else {
+      html += elderHome();
+    }
+    html += '</div>';
+    if (state.pinOpen) html += pinPad();
+    if (state.locked) html += lockSheet();
+    app.innerHTML = html;
+  }
+
+  function elderOnboard() {
+    var disabled = (!state.consent || !state.locationConsent) ? ' disabled' : '';
+    return '<div class="pad">' +
+      '<div class="row" style="gap:12px;padding:6px 2px 2px">' +
+        '<div class="logo teal">' + icon('shield') + '</div>' +
+        '<div><div class="h2" style="font-size:20px">Family Phone Guard</div>' +
+        '<div class="small muted">Set up this phone with your family member present</div></div>' +
+      '</div>' +
+      '<div class="card soft">' +
+        '<div class="small"><b>What this app does on this phone</b></div>' +
+        '<ul class="tight">' +
+          '<li>Shows a permanent protection notification.</li>' +
+          '<li>Keeps the phone on a set of approved apps.</li>' +
+          '<li>Asks the owner PIN before opening settings or installing apps.</li>' +
+          '<li>Sends an SOS alert when you press the button.</li>' +
+          '<li>Shares location only while the switch here is on.</li>' +
+        '</ul>' +
+        '<div class="tiny muted">It does not read messages or call logs, record audio, take photos in the background, or log what you type.</div>' +
+      '</div>' +
+      '<label class="check"><input type="checkbox" data-act="consent-own"' + (state.consent ? ' checked' : '') + '>' +
+        '<span>I understand what this app does and I agree to protection on this phone.</span></label>' +
+      '<label class="check"><input type="checkbox" data-act="consent-loc"' + (state.locationConsent ? ' checked' : '') + '>' +
+        '<span>I separately agree to share my location, and I know I can switch it off any time.</span></label>' +
+      '<div class="card soft" style="gap:6px">' +
+        '<div class="row"><span class="chip">' + PHONE + '</span><span class="chip">Linked to family</span></div>' +
+        '<div class="tiny muted">In the real app this step uses a one-time pairing code and a private key typed in person. Here it is simulated.</div>' +
+      '</div>' +
+      '<button class="btn primary full" data-act="pair"' + disabled + '>' + icon('check') + ' Pair this phone</button>' +
+      '<div class="tiny muted" style="text-align:center">Nothing is transmitted. Reset any time with \u21ba.</div>' +
+    '</div>';
+  }
+
+  function lockedCount() {
+    return ALL_APPS.filter(function (a) { return approvedSet().indexOf(a.id) === -1; }).length;
+  }
+
+  function elderHome() {
+    var on = state.locationSharing;
+    var html = '';
+
+    if (state.maintenance) {
+      html += '<div class="banner warn">' + icon('settings') + '<span>Protection off \u2014 owner maintenance</span></div>';
+    } else {
+      html += '<div class="banner proteced">' + icon('shield') + '<span>Protected by Family Phone Guard</span><span class="who">Managed by you</span></div>';
+    }
+
+    html += '<div class="pad">';
+
+    html += '<div class="card notif">' +
+      '<div class="notif-icon">' + icon('shield') + '</div>' +
+      '<div class="grow"><div class="small"><b>Protected by Family Phone Guard</b></div>' +
+      '<div class="tiny muted">Visible protection is on. Tap to request a change \u00b7 ' + lockedCount() + ' apps limited</div></div>' +
+      '</div>';
+
+    if (state.sos.length) {
+      var last = state.sos[0];
+      html += '<div class="card soft small" style="flex-direction:row;align-items:center;gap:9px">' +
+        icon('check') + '<span class="grow">SOS sent at ' + fmtTime(last.at) + '</span>' +
+        '<span class="chip ' + (last.ack ? 'ok' : 'warn') + '">' + (last.ack ? 'Handled' : 'Delivered') + '</span></div>';
+    }
+
+    html += '<button class="sos" data-act="sos">' + icon('alert') + '<b>SOS</b><small>Alert your family with your location</small></button>';
+
+    html += '<div class="divider"></div>';
+
+    html += '<div class="row between"><span class="small"><b>Approved apps</b></span><span class="tiny muted">' + approvedSet().length + ' allowed</span></div>';
+    html += '<div class="appgrid">' + ALL_APPS.map(function (a) {
+      return '<button class="appbtn" data-act="app:' + a.id + '">' +
+        '<span class="appico" style="background:' + a.color + '">' + icon(a.icon) + '</span>' +
+        '<span>' + a.label + '</span></button>';
+    }).join('') + '</div>';
+
+    html += '<div class="divider"></div>';
+
+    html += '<div class="switchrow">' +
+      '<div class="grow"><div class="small"><b>Share my location</b></div>' +
+      '<div class="tiny muted">' + (on ? 'Sharing now \u00b7 visible notification is showing' : 'Off \u00b7 nothing is sent') + '</div></div>' +
+      '<button class="switch' + (on ? ' on' : '') + '" data-act="toggle-location" role="switch" aria-checked="' + on + '" aria-label="Share my location"></button>' +
+      '</div>';
+
+    if (on) {
+      html += '<div class="card soft small" style="flex-direction:row;align-items:center;gap:9px">' +
+        icon('pin') + '<span class="grow">Live location shared with ' + PHONE.replace('\u2019s phone', '') + '\u2019s family</span>' +
+        '<span class="chip live">Sharing</span></div>';
+    }
+
+    var pending = state.requests.filter(function (r) { return r.status === 'pending'; });
+    if (pending.length) {
+      html += '<div class="card soft small" style="flex-direction:row;align-items:center;gap:9px">' +
+        icon('clock') + '<span class="grow">Change request sent \u00b7 waiting for owner</span><span class="chip warn">Pending</span></div>';
+    }
+    var answered = state.requests.filter(function (r) { return r.status !== 'pending'; })[0];
+    if (answered) {
+      html += '<div class="card soft small" style="flex-direction:row;align-items:center;gap:9px">' +
+        icon(answered.status === 'approved' ? 'check' : 'x') +
+        '<span class="grow">Latest request: ' + answered.status + '</span>' +
+        '<span class="chip ' + (answered.status === 'approved' ? 'ok' : 'bad') + '">' + answered.status + '</span></div>';
+    }
+
+    html += '<button class="btn full" data-act="request-change">' + icon('send') + ' Request a change</button>';
+
+    if (state.maintenance) {
+      html += '<div class="card"><div class="small"><b>Owner maintenance is active</b></div>' +
+        '<div class="tiny muted">Settings and installations are open until protection is re-enabled.</div>' +
+        '<div class="row" style="gap:8px">' +
+        '<button class="btn grow" data-act="open-settings">' + icon('settings') + ' Settings</button>' +
+        '<button class="btn grow" data-act="open-store">' + icon('store') + ' Play Store</button></div>' +
+        '<button class="btn primary full" data-act="re-enable">' + icon('shield') + ' Re-enable protection</button>' +
+        '</div>';
+    }
+
+    html += '<button class="link" data-act="pin-open">' + 'Owner options \u2192</button>';
+    html += '</div>';
+    return html;
+  }
+
+  function pinPad() {
+    var dots = '';
+    for (var i = 0; i < 6; i++) dots += state.pinBuffer.length > i ? '\u25cf' : '\u25cb';
+    var keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'clear', '0', 'del'];
+    return '<div class="sheet" data-act="pin-backdrop">' +
+      '<div class="panel">' +
+      '<div class="handler"></div>' +
+      '<div class="h2" style="font-size:18px">Owner options</div>' +
+      '<div class="small muted">Enter the 6-digit owner PIN to open settings, the app drawer and install controls. This demo accepts any 6 digits.</div>' +
+      '<div class="pin-dots">' + dots + '</div>' +
+      '<div class="pinpad">' + keys.map(function (k) {
+        var label = k === 'clear' ? 'Clear' : k === 'del' ? '\u232b' : k;
+        return '<button class="key' + (k === 'clear' || k === 'del' ? ' wide' : '') + '" data-act="pin:' + k + '">' + label + '</button>';
+      }).join('') + '</div>' +
+      '<button class="btn ghost full" data-act="pin-close">Cancel</button>' +
+      '</div></div>';
+  }
+
+  function lockSheet() {
+    return '<div class="sheet">' +
+      '<div class="panel" style="align-items:center;text-align:center;gap:12px;padding-bottom:26px">' +
+      '<div class="handler"></div>' +
+      '<div class="logo indigo" style="width:58px;height:58px;border-radius:18px">' + icon('lock') + '</div>' +
+      '<div class="h2" style="font-size:19px">Phone locked by your family</div>' +
+      '<div class="small muted">Your family member locked this phone from the owner app. You can ask them to unlock it.</div>' +
+      '<button class="btn primary full" data-act="unlock-request">' + icon('send') + ' Ask to unlock</button>' +
+      '<div class="tiny muted">In the real app this uses the device-owner lock task; the owner approves from the change requests list.</div>' +
+      '</div></div>';
+  }
+
+  /* owner app */
+  function renderOwner() {
+    var app = document.getElementById('ownerApp');
+    var html = statusBar() + ribbon() + '<div class="screen">';
+    if (!state.ownerSignedIn) html += ownerAuth();
+    else if (state.ownerView === 'families') html += ownerFamilies();
+    else html += ownerDetail();
+    html += '</div>';
+    app.innerHTML = html;
+  }
+
+  function ownerAuth() {
+    return '<div class="pad">' +
+      '<div class="auth-hero">' +
+        '<div class="logo indigo">' + icon('user') + '</div>' +
+        '<div class="h2" style="font-size:20px">Family Phone Guard Owner</div>' +
+        '<p class="small muted">Help your family stay connected, with their permission.</p>' +
+      '</div>' +
+      '<div class="card">' +
+        '<label class="field">Email<input type="email" data-field="email" value="' + escapeHtml(state.email) + '"></label>' +
+        '<label class="field">Password<input type="password" data-field="password" value="' + escapeHtml(state.password) + '"></label>' +
+        '<button class="btn primary full" data-act="signin">Sign in</button>' +
+        '<div class="tiny muted" style="text-align:center">Demo sign-in \u2014 any values work and no account is created.</div>' +
+      '</div>' +
+      '<div class="card soft tiny muted" style="gap:5px">' +
+        '<div><b>Prototype notice.</b> Live screen viewing, remote touch control and identification photos are not part of this build.</div>' +
+      '</div>' +
+    '</div>';
+  }
+
+  function protectionChip() {
+    if (state.maintenance) return '<span class="chip warn">Protection off</span>';
+    if (state.locked) return '<span class="chip bad">Locked</span>';
+    return '<span class="chip ok">Protected</span>';
+  }
+
+  function ownerFamilies() {
+    var pending = state.requests.filter(function (r) { return r.status === 'pending'; }).length;
+    return '<div class="pad">' +
+      '<div class="row between" style="padding:2px 2px 0">' +
+        '<div><div class="h2" style="font-size:20px">Family phones</div><div class="tiny muted">Signed in as ' + escapeHtml(state.email) + '</div></div>' +
+        '<button class="link" data-act="signout">Sign out</button>' +
+      '</div>' +
+      '<button class="family-card" data-act="open-family">' +
+        '<span class="avatar teal">M</span>' +
+        '<span class="grow"><span class="small" style="display:block"><b>' + PHONE + '</b></span>' +
+        '<span class="tiny muted" style="display:block">' + (state.linked ? 'Last seen ' + ago(state.lastSeen) : 'Not paired yet') + ' \u00b7 Battery ' + state.battery + '%</span></span>' +
+        protectionChip() +
+      '</button>' +
+      (pending ? '<div class="card soft small" style="flex-direction:row;align-items:center;gap:9px">' + icon('bell') +
+        '<span class="grow">' + pending + ' change request' + (pending > 1 ? 's' : '') + ' waiting</span><span class="chip warn">Pending</span></div>' : '') +
+      (state.sos.length && !state.sos[0].ack ? '<div class="card soft small" style="flex-direction:row;align-items:center;gap:9px">' + icon('alert') +
+        '<span class="grow">Unhandled SOS from ' + PHONE + '</span><span class="chip bad">New</span></div>' : '') +
+      '<button class="btn full" data-act="create-family">+ Create a family phone</button>' +
+      '<div class="tiny muted">One phone per family in this prototype. Pairing happens once during Android setup.</div>' +
+    '</div>';
+  }
+
+  function mapBlock(active, tall) {
+    var cls = 'map' + (tall ? '' : ' short');
+    var svg = '<svg class="streets" viewBox="0 0 320 210" preserveAspectRatio="none" aria-hidden="true">' +
+      '<rect width="320" height="210" fill="#eef2f7"/>' +
+      '<path d="M-10 58 L330 40" stroke="#fff" stroke-width="13"/>' +
+      '<path d="M-10 128 L330 150" stroke="#fff" stroke-width="10"/>' +
+      '<path d="M72 -10 L58 220" stroke="#fff" stroke-width="11"/>' +
+      '<path d="M196 -10 L214 220" stroke="#fff" stroke-width="9"/>' +
+      '<path d="M-10 92 Q90 74 170 96 T330 88" stroke="#cbe6f7" stroke-width="17" fill="none"/>' +
+      '<path d="M120 0 L108 210" stroke="#fff" stroke-width="5"/>' +
+      '<path d="M262 0 L250 210" stroke="#fff" stroke-width="5"/>' +
+      '<path d="M0 172 L320 164" stroke="#fff" stroke-width="5"/>' +
+      '<rect x="84" y="106" width="26" height="18" rx="3" fill="#e2e8f0"/>' +
+      '<rect x="138" y="52" width="34" height="22" rx="3" fill="#e2e8f0"/>' +
+      '<rect x="228" y="108" width="30" height="20" rx="3" fill="#e2e8f0"/>' +
+      '<circle cx="176" cy="132" r="6" fill="#dbeafe" stroke="#bfdbfe"/>' +
+      '</svg>';
+    if (!active) {
+      return '<div class="' + cls + '">' + svg +
+        '<div class="veil">' + icon('pin') +
+        '<div class="small"><b>Location is off</b></div>' +
+        '<div class="tiny">Sharing only starts when the phone user turns it on.</div></div></div>';
+    }
+    return '<div class="' + cls + '">' + svg + '<div class="dot"></div>' +
+      '<div class="maplabel">Approximate area \u00b7 illustrative map</div></div>';
+  }
+
+  function ownerDetail() {
+    var tabs = [['status', 'Status'], ['apps', 'Apps & PIN'], ['location', 'Location'], ['lost', 'Lost phone']];
+    var html = '<div class="detail-head">' +
+      '<button class="iconbtn" data-act="back">' + icon('back') + '</button>' +
+      '<div class="grow"><div class="small"><b>' + PHONE + '</b></div>' +
+      '<div class="tiny muted">' + (state.linked ? 'Last seen ' + ago(state.lastSeen) : 'Not paired') + ' \u00b7 Battery ' + state.battery + '%</div></div>' +
+      protectionChip() + '</div>';
+    html += '<div class="tabs">' + tabs.map(function (t) {
+      return '<button class="tab' + (state.ownerTab === t[0] ? ' active' : '') + '" data-act="tab:' + t[0] + '">' + t[1] + '</button>';
+    }).join('') + '</div>';
+    html += '<div class="owner-pad">';
+
+    if (state.ownerTab === 'status') html += ownerStatusTab();
+    if (state.ownerTab === 'apps') html += ownerAppsTab();
+    if (state.ownerTab === 'location') html += ownerLocationTab();
+    if (state.ownerTab === 'lost') html += ownerLostTab();
+
+    html += '</div>';
+    return html;
+  }
+
+  function ownerStatusTab() {
+    var html = '';
+    var open = state.sos.filter(function (s) { return !s.ack; });
+    open.forEach(function (s) {
+      html += '<div class="card sos-card">' +
+        '<div class="head">' + icon('alert') + 'SOS alerted ' + ago(s.at) + '</div>' +
+        '<div class="tiny muted">Sent from ' + PHONE + ' with the last known location.\u00a0Use another way to reach them as well.</div>' +
+        '<div class="small"><b>Location at alert:</b> ' + s.lat.toFixed(5) + ', ' + s.lng.toFixed(5) + '</div>' +
+        '<div class="row" style="gap:8px">' +
+          '<button class="btn grow" data-act="sos-handled:' + s.id + '">' + icon('check') + ' Mark handled</button>' +
+          '<button class="btn grow" data-act="directions">' + icon('directions') + ' Directions</button>' +
+        '</div></div>';
+    });
+
+    html += '<div class="card status-card">' +
+      '<div class="row between"><span class="small"><b>Phone status</b></span>' +
+      '<span class="chip ' + (state.maintenance ? 'warn' : 'ok') + '">' + (state.maintenance ? 'Protection off' : 'Protection on') + '</span></div>' +
+      '<div class="metrics">' +
+        '<div><span class="tiny muted">Last seen</span><strong>' + (state.linked ? ago(state.lastSeen) : '\u2014') + '</strong></div>' +
+        '<div><span class="tiny muted">Battery</span><strong>' + state.battery + '%</strong></div>' +
+        '<div><span class="tiny muted">Location</span><strong>' + (state.locationSharing ? 'Sharing' : 'Off') + '</strong></div>' +
+      '</div>' +
+      '<div class="tiny muted">Status is best effort: Android can delay a check-in, and \u201crecently online\u201d only means the phone reported in.</div>' +
+    '</div>';
+
+    html += '<div class="card"><div class="row between"><span class="small"><b>Location</b></span>' +
+      '<span class="chip ' + (state.locationSharing ? 'live' : '') + '">' + (state.locationSharing ? 'Sharing' : 'Off') + '</span></div>' +
+      mapBlock(state.locationSharing) +
+      (state.locationSharing
+        ? '<div class="tiny muted">Approximate fix \u00b1 40 m \u00b7 updated ' + ago(state.lastSeen) + '</div>'
+        : '<div class="tiny muted">Only this phone\u2019s user can start sharing.</div>') +
+      '</div>';
+
+    var pending = state.requests.filter(function (r) { return r.status === 'pending'; });
+    html += '<div class="card"><div class="row between"><span class="small"><b>Change requests</b></span>' +
+      '<span class="chip ' + (pending.length ? 'warn' : '') + '">' + pending.length + ' pending</span></div>';
+    if (!pending.length) {
+      html += '<div class="tiny muted">No requests right now. Phone-side requests appear here.</div>';
+    } else {
+      pending.forEach(function (r) {
+        html += '<div class="req"><div class="small">' + escapeHtml(r.text) + '</div>' +
+          '<div class="tiny muted">' + ago(r.at) + ' \u00b7 responding does not bypass the owner PIN</div>' +
+          '<div class="actions">' +
+          '<button class="btn" data-act="decide:approved:' + r.id + '">Approve</button>' +
+          '<button class="btn" data-act="decide:denied:' + r.id + '">Deny</button>' +
+          '</div></div>';
+      });
+    }
+    html += '</div>';
+
+    html += '<div class="card soft tiny muted">A response notifies the phone. If the phone is unreachable, a request may wait until it reconnects.</div>';
+    return html;
+  }
+
+  function ownerAppsTab() {
+    var html = '<div class="card">' +
+      '<div class="small"><b>Approved apps</b></div>' +
+      '<div class="tiny muted">Phone is required. Everything else can be removed; the phone syncs when online.</div>' +
+      '<div class="approved">' + ALL_APPS.map(function (a) {
+        var on = approvedSet().indexOf(a.id) !== -1;
+        return '<button class="' + (on ? 'on' : '') + '" data-act="toggle-app:' + a.id + '"' + (a.required ? ' disabled' : '') + '>' + a.label + '</button>';
+      }).join('') + '</div>' +
+      '<label class="field">Additional Android package<input type="text" placeholder="com.example.app" data-field="custom" value="' + escapeHtml(state.customPkg) + '"></label>' +
+      '<button class="btn" data-act="add-package">+ Add app</button>' +
+    '</div>';
+
+    html += '<div class="card">' +
+      '<div class="small"><b>Owner PIN</b></div>' +
+      '<label class="field">New 6-digit PIN<input type="text" inputmode="numeric" maxlength="6" placeholder="\u25cf\u25cf\u25cf\u25cf\u25cf\u25cf" data-field="pin" value=""></label>' +
+      '<div class="tiny muted">' + (state.ownerPinSet ? 'PIN saved on the phone as a PBKDF2 hash.' : 'No PIN set yet in this demo.') + '</div>' +
+      '<button class="btn primary" data-act="save-pin">Save policy and PIN</button>' +
+    '</div>';
+
+    html += '<div class="card soft tiny muted">In the APK, the PIN is encrypted with the family key before it is stored, so the backend never sees it. This screen is simulated here.</div>';
+    return html;
+  }
+
+  function ownerLocationTab() {
+    var html = '<div class="card">' +
+      '<div class="row between"><span class="small"><b>Live location</b></span>' +
+      '<span class="chip ' + (state.locationSharing ? 'live' : '') + '">' + (state.locationSharing ? 'Sharing' : 'Off') + '</span></div>' +
+      mapBlock(state.locationSharing, true) +
+      (state.locationSharing
+        ? '<div class="metrics">' +
+            '<div><span class="tiny muted">Accuracy</span><strong>\u00b1 40 m</strong></div>' +
+            '<div><span class="tiny muted">Fix</span><strong>' + ago(state.lastSeen) + '</strong></div>' +
+            '<div><span class="tiny muted">Battery</span><strong>' + state.battery + '%</strong></div>' +
+          '</div>'
+        : '<div class="tiny muted">Location sharing is off. The phone user turns it on from their own screen, and Android shows a location indicator while it reads.</div>') +
+      '<button class="btn" data-act="refresh-location">' + icon('refresh') + ' Refresh last fix</button>' +
+      '</div>';
+    html += '<div class="card soft">' +
+      '<div class="small"><b>What location means here</b></div>' +
+      '<div class="tiny muted">A single, recent position \u2014 not continuous tracking, and no history in this prototype. Opening directions sends the area to a maps app.</div>' +
+      '</div>';
+    return html;
+  }
+
+  function ownerLostTab() {
+    return '<div class="card">' +
+      '<div class="small"><b>Lost phone</b></div>' +
+      '<div class="tiny muted">These actions are best effort. Android may delay or block them while the phone is offline or asleep.</div>' +
+      '<button class="btn full" data-act="ring-phone">' + icon('ring') + ' Ring the phone (10 s)</button>' +
+      (state.locked
+        ? '<button class="btn primary full" data-act="unlock-phone">' + icon('unlock') + ' Unlock the phone</button>'
+        : '<button class="btn primary full" data-act="lock-phone">' + icon('lock') + ' Lock the phone</button>') +
+      '<div class="divider"></div>' +
+      '<div class="row"><span class="chip ' + (state.locked ? 'bad' : '') + '">' + (state.locked ? 'Locked' : 'Unlocked') + '</span>' +
+      '<span class="tiny muted">' + (state.locked ? 'The phone shows a visible lock screen.' : 'Unlocking needs an owner request approval.') + '</span></div>' +
+      '</div>' +
+      '<div class="card soft tiny muted">Lock only changes this app\u2019s kiosk lock, not Android\u2019s device policy. A factory reset always removes management, and that erases the phone.</div>';
+  }
+
+  /* ---------------- actions ---------------- */
+  function act(name) {
+    var parts = name.split(':');
+    var verb = parts[0], arg = parts.slice(1).join(':');
+
+    switch (verb) {
+      /* elder */
+      case 'consent-own': state.consent = !state.consent; break;
+      case 'consent-loc': state.locationConsent = !state.locationConsent; break;
+      case 'pair':
+        state.linked = true;
+        state.elderScreen = 'home';
+        state.lastSeen = Date.now();
+        log('Phone paired after consent.');
+        toast('Phone paired. Protection is visible on the elder phone.');
+        break;
+      case 'sos':
+        state.sos.unshift({ id: 's' + Date.now(), at: Date.now(), lat: 28.4089 + Math.random() / 200, lng: 77.3178 + Math.random() / 200, ack: false });
+        state.lastSeen = Date.now();
+        log('SOS sent with the latest fix.');
+        toast('SOS queued. It reaches the owner app when the backend is deployed.');
+        break;
+      case 'toggle-location':
+        state.locationSharing = !state.locationSharing;
+        state.lastSeen = Date.now();
+        log(state.locationSharing ? 'Location sharing turned on.' : 'Location sharing turned off.');
+        toast(state.locationSharing
+          ? 'Location sharing on. The visible notification and Android indicator appear.'
+          : 'Location sharing off. Nothing more is sent.');
+        break;
+      case 'app':
+        var app = ALL_APPS.filter(function (a) { return a.id === arg; })[0];
+        if (approvedSet().indexOf(arg) === -1) {
+          log('Blocked ' + (app ? app.label : arg) + ' \u2014 not on the approved list.');
+          toast((app ? app.label : arg) + ' is not approved. Ask the owner to add it.');
+        } else {
+          toast('Opening ' + (app ? app.label : arg) + '\u2026 (simulated)');
+        }
+        break;
+      case 'request-change':
+        state.requests.unshift({ id: 'r' + Date.now(), at: Date.now(), status: 'pending', text: 'The phone user asked for a change to the approved apps.' });
+        log('Change request sent.');
+        toast('Request sent to the owner app.');
+        break;
+      case 'pin-open': state.pinOpen = true; state.pinBuffer = ''; break;
+      case 'pin-close': state.pinOpen = false; break;
+      case 'pin-backdrop': state.pinOpen = false; break;
+      case 'pin':
+        if (arg === 'clear') state.pinBuffer = '';
+        else if (arg === 'del') state.pinBuffer = state.pinBuffer.slice(0, -1);
+        else if (state.pinBuffer.length < 6) {
+          state.pinBuffer += arg;
+          if (state.pinBuffer.length === 6) {
+            state.pinOpen = false;
+            state.maintenance = true;
+            state.pinBuffer = '';
+            log('Owner maintenance enabled.');
+            toast('Owner maintenance on. Settings and installs are open until protection is re-enabled.');
+          }
+        }
+        break;
+      case 're-enable':
+        state.maintenance = false;
+        log('Protection re-enabled.');
+        toast('Protection re-enabled. The phone returns to the approved apps.');
+        break;
+      case 'open-settings': toast('Android Settings opened (simulated).'); break;
+      case 'open-store': toast('Play Store opened (simulated).'); break;
+      case 'unlock-request':
+        state.requests.unshift({ id: 'u' + Date.now(), at: Date.now(), status: 'pending', text: 'The phone user asked to unlock the phone.' });
+        log('Unlock request sent.');
+        toast('Unlock request sent to the owner app.');
+        break;
+
+      /* owner */
+      case 'signin':
+        state.ownerSignedIn = true;
+        toast('Signed in (demo only).');
+        break;
+      case 'signout':
+        state.ownerSignedIn = false; state.ownerView = 'families'; state.ownerTab = 'status';
+        break;
+      case 'open-family': state.ownerView = 'detail'; state.ownerTab = 'status'; break;
+      case 'back': state.ownerView = 'families'; break;
+      case 'tab': state.ownerTab = arg; break;
+      case 'create-family': toast('One family phone per prototype family. Pairing is simulated in this demo.'); break;
+      case 'sos-handled':
+        state.sos.forEach(function (s) { if (s.id === arg) s.ack = true; });
+        log('SOS marked handled.');
+        toast('Marked handled. The phone still shows that it sent an alert.');
+        break;
+      case 'directions': toast('Opening directions would hand the area to a maps app.'); break;
+      case 'decide':
+        var decision = parts[1], rid = parts[2];
+        state.requests.forEach(function (r) {
+          if (r.id === rid) {
+            r.status = decision;
+            if (decision === 'approved' && r.text.indexOf('unlock') !== -1) state.locked = false;
+          }
+        });
+        log('Request ' + decision + '.');
+        toast('Request ' + decision + '. The phone is notified.');
+        break;
+      case 'toggle-app':
+        if (arg === 'phone') break;
+        var idx = state.approved.indexOf(arg);
+        if (idx === -1) state.approved.push(arg); else state.approved.splice(idx, 1);
+        state.message = 'Unsaved changes';
+        break;
+      case 'add-package':
+        var pkg = state.customPkg.trim();
+        if (!/^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z0-9_]+)+$/.test(pkg)) { toast('Enter a valid Android package name, like com.example.app'); break; }
+        if (state.approved.indexOf('pkg:' + pkg) === -1) state.approved.push('pkg:' + pkg);
+        state.customPkg = '';
+        toast('Package added. Save the policy to send it to the phone.');
+        break;
+      case 'save-pin':
+        state.ownerPinSet = true;
+        state.message = 'Policy saved';
+        log('Owner policy saved.');
+        toast('Policy saved. Phone sync is best effort and may wait until it is online.');
+        break;
+      case 'refresh-location':
+        state.lastSeen = Date.now();
+        toast(state.locationSharing ? 'Latest fix is current (simulated).' : 'Location is off on the phone.');
+        break;
+      case 'ring-phone':
+        log('Ring requested.');
+        toast('Ring requested. The phone rings on the alarm stream for 10 s if it is reachable.');
+        break;
+      case 'lock-phone':
+        state.locked = true;
+        log('Phone locked from owner app.');
+        toast('Lock requested. The elder phone now shows a visible lock screen.');
+        break;
+      case 'unlock-phone':
+        state.locked = false;
+        toast('Unlocked. The phone returns to the approved apps.');
+        break;
+    }
+    render();
+  }
+
+  function setField(field, value) {
+    if (field === 'email') state.email = value;
+    if (field === 'password') state.password = value;
+    if (field === 'custom') state.customPkg = value;
+  }
+
+  function render() {
+    renderElder();
+    renderOwner();
+  }
+
+  document.addEventListener('click', function (e) {
+    var el = e.target.closest('[data-act]');
+    if (!el) return;
+    if (el.tagName === 'INPUT') return;
+    var name = el.getAttribute('data-act');
+    // A sheet backdrop only closes when the click missed the panel itself.
+    if (name === 'pin-backdrop' && e.target.closest('.panel')) return;
+    e.preventDefault();
+    act(name);
+  });
+
+  document.addEventListener('change', function (e) {
+    var el = e.target.closest('[data-act]');
+    if (!el || el.tagName !== 'INPUT') return;
+    act(el.getAttribute('data-act'));
+  });
+
+  document.addEventListener('input', function (e) {
+    var el = e.target.closest('[data-field]');
+    if (el) setField(el.getAttribute('data-field'), el.value);
+  });
+
+  document.getElementById('resetBtn').addEventListener('click', function () {
+    state = freshState();
+    render();
+    toast('Demo reset.');
+  });
+
+  /* heartbeat: last seen + slow battery drain so status feels live */
+  setInterval(function () {
+    state.lastSeen = state.linked ? Date.now() : state.lastSeen;
+    if (state.linked && state.battery > 22) state.battery -= 1;
+    var focused = document.activeElement;
+    if (focused && focused.tagName === 'INPUT') return;  // never wipe what someone is typing
+    renderOwner();
+  }, 12000);
+
+  render();
+})();
+</script>
+</body>
+</html>
