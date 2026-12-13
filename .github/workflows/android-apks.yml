@@ -113,6 +113,28 @@ jobs:
             mkdir -p "$apk.placeholder-demo"
             mv "$apk" "$apk.placeholder-demo/$app-debug-PLACEHOLDER-NO-FIREBASE.apk"
           done
+      - name: Publish APK links
+        run: |
+          set -eu
+          {
+            echo '## Family Helper test APKs'
+            echo
+            echo "Build configuration: \`${BUILD_CONFIGURATION}\`"
+            if [ "${BUILD_CONFIGURATION}" = 'placeholder' ]; then
+              echo
+              echo 'These APKs use non-working placeholder Firebase settings. They install and show the interface, but sign-in, pairing and all cloud features fail. Add the two repository secrets to build a working APK.'
+            fi
+            echo
+            echo 'Download from the **Artifacts** section of this run summary. They are debug-signed test builds only: not for everyday phones, not a Play Store release, and they expire after seven days.'
+            echo
+            echo 'Debug keystores differ per run, so uninstall the previous APK before installing a newer build.'
+            echo
+            echo '### Install on the phone'
+            echo
+            echo '1. On the phone, open this summary, download the two APK files, and allow installing unknown apps for the browser or file manager.'
+            echo "2. Install \`owner-debug.apk\` on the family member's own phone and create an owner account (the backend must be deployed for this to work)."
+            echo '3. Install `lock-debug.apk` only on a dedicated test phone after reading BUILD_APK.md.'
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Upload debug APKs
         uses: actions/upload-artifact@v4
         with:
