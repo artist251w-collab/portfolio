@@ -11,7 +11,7 @@ firestore.rules               family membership, app-lock policy/status/request 
 
 **Scope update:** The original Phase 1 design did not request location. The current `android/lock` module also includes the separately consented [Phase 3 location/SOS prototype](LOCATION_SOS_PHASE3.md), which declares and may request location permissions; do not use this current build if a location-free app is required. It does not request screen-capture, camera, microphone or accessibility permission. The approved Camera app is a separate app the phone user can choose to open. The older prototypes remain in the repository and have different capabilities.
 
-> **Prototype, not a verified security product.** Neither Android app nor QR enrollment has been built or run on a device in this environment, and Firestore rules have not been tested in an emulator. Device Owner provisioning and kiosk escapes vary significantly by Android release, vendor and installed app. Do not deploy on a family member's daily phone until you have a physical test device, informed consent, a recovery plan, successful end-to-end tests and an independent security review.
+> **Prototype, not a verified security product.** Both Android apps have compiled in GitHub Actions using non-working Firebase placeholders, but neither app nor QR enrollment has been run on a device, and Firestore rules have not been tested in an emulator. Device Owner provisioning and kiosk escapes vary significantly by Android release, vendor and installed app. Do not deploy on a family member's daily phone until you have a physical test device, informed consent, a recovery plan, successful end-to-end tests and an independent security review.
 
 ## Implemented behavior
 
@@ -120,4 +120,4 @@ The DPC component and Android extra names must match exactly. The extras bundle 
 
 ## Local verification
 
-`cd backend/functions && npm ci && npm run build` checks backend TypeScript. Kotlin source was syntax-parsed here, but this is not a Kotlin/Android build. `node --test tests/helper-protocol.test.mjs` exercises an independent Node implementation of the AES-GCM/PBKDF2 protocol, not the native Kotlin apps. Actual Android builds, Firebase emulator authorization tests, QR provisioning and real-device kiosk/notification tests are still required.
+`cd backend/functions && npm ci && npm run build` checks backend TypeScript. Both Android apps were compiled in GitHub Actions using non-working Firebase placeholders; the resulting APKs were not published. `node --test tests/helper-protocol.test.mjs` exercises an independent Node implementation of the AES-GCM/PBKDF2 protocol, not the native Kotlin apps. A build with the real Firebase configuration, Firebase emulator authorization tests, QR provisioning and real-device kiosk/notification tests are still required.

@@ -1,6 +1,6 @@
 # Family Helper — Phase 2 remote actions
 
-This adds remote actions to the **Phase 1 Android Device Owner app-lock modules**, `android/lock` and `android/owner`. Read [APP_LOCK_PHASE1.md](APP_LOCK_PHASE1.md) first. This is a prototype, **not a verified production remote-assistance or safety system**. The apps have not been compiled or tested on Android devices here; Firestore rules and end-to-end FCM delivery have not been emulator-tested.
+This adds remote actions to the **Phase 1 Android Device Owner app-lock modules**, `android/lock` and `android/owner`. Read [APP_LOCK_PHASE1.md](APP_LOCK_PHASE1.md) first. This is a prototype, **not a verified production remote-assistance or safety system**. The apps were compiled with non-working Firebase placeholders, but have not been tested on Android devices; Firestore rules and end-to-end FCM delivery have not been emulator-tested.
 
 ## What is included
 

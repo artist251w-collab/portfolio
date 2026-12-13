@@ -2,7 +2,7 @@
 
 This adds location and SOS to the existing Android/Kotlin/Compose `android/lock` (elder Device Owner) and `android/owner` apps. Read [Phase 1](APP_LOCK_PHASE1.md) and [Phase 2](REMOTE_ASSIST_PHASE2.md) before provisioning. Phase 3 does **not** change the Phase 1 install/uninstall restrictions, Owner PIN or maintenance flow, and does not change Phase 2's separate remote-assistance consent or ring policy.
 
-> **Prototype only.** The Android apps, Firestore rules, FCM and location services have not been built or tested on real devices in this environment. SOS, push notifications, location, background services and remote actions can fail or be delayed. This is not an emergency service or a substitute for calling emergency responders. Do not deploy on a family member's daily phone without a recovery plan, consent, device tests, rules-emulator tests and an independent security/privacy review.
+> **Prototype only.** The Android apps were compiled with non-working Firebase placeholders; the apps, Firestore rules, FCM and location services have not been tested on real devices. SOS, push notifications, location, background services and remote actions can fail or be delayed. This is not an emergency service or a substitute for calling emergency responders. Do not deploy on a family member's daily phone without a recovery plan, consent, device tests, rules-emulator tests and an independent security/privacy review.
 
 ## Behavior and consent
 
@@ -62,4 +62,4 @@ Use only consenting participants, dummy accounts/links and a dedicated test phon
 
 ## Checks available here
 
-`cd backend/functions && npm test` builds the backend and tests pure ownership and encrypted-envelope validation, not Firebase Auth/Firestore integration. `node --test tests/helper-protocol.test.mjs tests/assist-boundaries.test.mjs` checks an independent Node AES-GCM protocol example and source-level boundaries against direct Phase 1/2 restriction changes. Kotlin syntax parsing is not a build. Android compilation, rules emulator tests, FCM, permissions, FGS, SOS, map and physical-device testing remain outstanding.
+`cd backend/functions && npm test` builds the backend and tests pure ownership and encrypted-envelope validation, not Firebase Auth/Firestore integration. `node --test tests/helper-protocol.test.mjs tests/assist-boundaries.test.mjs` checks an independent Node AES-GCM protocol example and source-level boundaries against direct Phase 1/2 restriction changes. The Android apps compiled in GitHub Actions with non-working Firebase placeholders; those builds were not published. Rules emulator tests, FCM, permissions, FGS, SOS, map and physical-device testing remain outstanding.

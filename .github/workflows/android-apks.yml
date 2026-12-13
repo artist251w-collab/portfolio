@@ -5,6 +5,8 @@ on:
   push:
     branches:
       - arena/f803f487-portfolio
+    paths-ignore:
+      - '**.md'
 
 permissions:
   contents: read
