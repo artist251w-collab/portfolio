@@ -54,6 +54,9 @@ object ScreenShare {
     const val START = "com.familyhelper.lock.SCREEN_START"
     const val STOP = "com.familyhelper.lock.SCREEN_STOP"
     const val MAX_SESSION_MS = 30 * 60 * 1000L
+    const val STARTING_NOTIFICATION_ID = 100
+    const val ACTIVE_NOTIFICATION_ID = 101
+    const val ENDED_NOTIFICATION_ID = 102
     const val FRAME_INTERVAL_MS = 1200L
     @Volatile var active = false
     @Volatile var sessionId = ""
@@ -150,7 +153,8 @@ class ScreenShareService : Service() {
             @Suppress("DEPRECATION") val data = intent.getParcelableExtra<Intent>("projection") ?: error("Missing capture approval")
             val code = intent.getIntExtra("result", Activity.RESULT_CANCELED)
             require(code == Activity.RESULT_OK && data != null) { "Screen capture was not approved" }
-            startForeground(ScreenShare.CHANNEL, startingNotification())
+            // Channel constant is the notification ID; the channel id comes from the notification builder.
+            startForeground(STARTING_NOTIFICATION_ID, startingNotification())
             projection = getSystemService(MediaProjectionManager::class.java).getMediaProjection(code, data) ?: error("Capture was refused")
             projection?.registerCallback(projectionCallback, main)
             session = UUID.randomUUID().toString()
@@ -193,7 +197,7 @@ class ScreenShareService : Service() {
             .setStyle(NotificationCompat.BigTextStyle().bigText("Your screen is visible to your family member. This stays on until you tap Stop. Android also shows its own screen-capture indicator."))
             .setContentIntent(open).setOngoing(true).setOnlyAlertOnce(true).setCategory(NotificationCompat.CATEGORY_SERVICE)
             .addAction(0, "Stop sharing", stopIntent()).build()
-        if (Build.VERSION.SDK_INT >= 29) startForeground(101, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION) else startForeground(101, n)
+        if (Build.VERSION.SDK_INT >= 29) startForeground(ScreenShare.ACTIVE_NOTIFICATION_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION) else startForeground(ScreenShare.ACTIVE_NOTIFICATION_ID, n)
     }
 
     private fun startCapture() {
@@ -266,7 +270,7 @@ class ScreenShareService : Service() {
         val n = NotificationCompat.Builder(this, ScreenShare.CHANNEL).setSmallIcon(android.R.drawable.ic_menu_view)
             .setContentTitle("Screen sharing ended").setContentText(message).setOngoing(false)
             .setAutoCancel(true).setContentIntent(PendingIntent.getActivity(this, 3, Intent(this, LockActivity::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)).build()
-        try { NotificationManagerCompat.from(this).notify(102, n) } catch (_: SecurityException) { }
+        try { NotificationManagerCompat.from(this).notify(ScreenShare.ENDED_NOTIFICATION_ID, n) } catch (_: SecurityException) { }
     }
 
     private fun stopSharing(reason: String, callServer: Boolean = true) {
