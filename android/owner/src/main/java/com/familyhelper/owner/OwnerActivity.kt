@@ -75,7 +75,7 @@ class OwnerActivity : ComponentActivity() {
                 families.forEach { family -> FamilyRow(family) { selected = family } }
                 Button(onClick = { scope.launch {
                     try {
-                        val result = FirebaseFunctions.getInstance().getHttpsCallable("createFamily").call().await().data as Map<*, *>
+                        val result = FirebaseFunctions.getInstance().getHttpsCallable("createFamily").call().await().getData() as Map<*, *>
                         val id = result["familyId"] as String
                         OwnerCrypto.createKey(this@OwnerActivity, uid!!, id)
                         OwnerTokenWorker.enqueue(this@OwnerActivity); selected = id
@@ -169,7 +169,7 @@ class OwnerActivity : ComponentActivity() {
                 if (uri.scheme != "https" || uri.host.isNullOrBlank() || !checksum.matches(Regex("[A-Za-z0-9_-]{43}")) || manager.isBlank()) throw IllegalArgumentException("Enter an HTTPS APK URL, a 43-character base64url SHA-256 checksum, and manager name.")
                 val key = OwnerCrypto.getKey(this@OwnerActivity, uid, id) ?: throw IllegalStateException("Family key not available on this owner phone.")
                 if (!savePolicy()) return@launch
-                val result = FirebaseFunctions.getInstance().getHttpsCallable("issuePairingCode").call(mapOf("familyId" to id)).await().data as Map<*, *>
+                val result = FirebaseFunctions.getInstance().getHttpsCallable("issuePairingCode").call(mapOf("familyId" to id)).await().getData() as Map<*, *>
                 val code = result["code"] as String
                 pairingDetails = "Family ID: $id\nOne-time code: $code\nFamily key: $key"; showSecrets = false
                 val extras = JSONObject().put("family_id", id).put("family_code", code).put("family_key", key).put("manager", manager)

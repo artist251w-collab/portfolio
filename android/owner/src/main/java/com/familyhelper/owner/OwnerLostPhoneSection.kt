@@ -33,7 +33,7 @@ import kotlinx.coroutines.tasks.await
         busy = true
         scope.launch {
             try {
-                val result = FirebaseFunctions.getInstance().getHttpsCallable("setLostPhoneRequest").call(mapOf("familyId" to family, "lost" to lost, "contact" to number)).await().data as? Map<*, *>
+                val result = FirebaseFunctions.getInstance().getHttpsCallable("setLostPhoneRequest").call(mapOf("familyId" to family, "lost" to lost, "contact" to number)).await().getData() as? Map<*, *>
                 message = if (result?.get("pushed") == true) "Request saved; awaiting the phone. Push acceptance is not delivery." else "Request saved, but the phone wake could not be confirmed."
             } catch (e: Exception) { onError(e.localizedMessage ?: "Lost-phone request failed.") }
             finally { busy = false }

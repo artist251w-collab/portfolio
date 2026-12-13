@@ -73,7 +73,7 @@ data class LocationPoint(val id: String, val lat: Double?, val lon: Double?, val
     Row { Checkbox(ringToo, { ringToo = it }); Text("Also request a ring (requires separate remote-assistance consent)") }
     Button(enabled = enabled, onClick = { scope.launch {
         try {
-            val result = FirebaseFunctions.getInstance().getHttpsCallable("requestLocate").call(mapOf("familyId" to familyId)).await().data as? Map<*, *>
+            val result = FirebaseFunctions.getInstance().getHttpsCallable("requestLocate").call(mapOf("familyId" to familyId)).await().getData() as? Map<*, *>
             message = if (result?.get("pushed") == true) "Locate requested; waiting for a fresh fix." else "Locate queued, but FCM did not confirm delivery."
             if (ringToo) try { FirebaseFunctions.getInstance().getHttpsCallable("sendAssistCommand").call(mapOf("familyId" to familyId, "kind" to "ring")).await(); message += " Ring requested separately." } catch (_: Exception) { message += " Ring unavailable or not consented." }
         } catch (e: Exception) { onError(e.localizedMessage ?: "Locate request failed") }

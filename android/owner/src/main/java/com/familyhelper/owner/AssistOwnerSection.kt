@@ -44,7 +44,7 @@ import java.text.DateFormat
                     if (parsed.scheme !in listOf("http", "https") || parsed.host.isNullOrBlank() || !parsed.userInfo.isNullOrBlank() || url.length > 2048) throw IllegalArgumentException("Enter an HTTP or HTTPS link without credentials.")
                     data["url"] = url.trim()
                 }
-                val result = FirebaseFunctions.getInstance().getHttpsCallable("sendAssistCommand").call(data).await().data as? Map<*, *>
+                val result = FirebaseFunctions.getInstance().getHttpsCallable("sendAssistCommand").call(data).await().getData() as? Map<*, *>
                 message = if (result?.get("pushed") == true) "Request queued; delivery is not guaranteed." else "Request queued, but FCM did not confirm a push."
             } catch (e: Exception) { onError(e.localizedMessage ?: "Could not send request") }
         }
