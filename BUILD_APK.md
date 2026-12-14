@@ -29,3 +29,14 @@ The repository includes `.github/workflows/android-apks.yml`, which builds both 
 
 A successful build alone does not verify Firebase rules, Device Owner protection, notifications, location or device safety.
 
+## One-command backend deploy
+
+`deploy.sh` in the repository root checks everything and then deploys the rules, indexes and Cloud Functions:
+
+```sh
+./deploy.sh
+```
+
+It verifies Node 20, installs the Firebase CLI if missing, confirms both `google-services.json` files exist and match their package names, builds and tests the backend, links your Firebase project via `firebase login` (browser sign-in, no password stored), then runs `firebase deploy`. If any check fails it stops and lists what to fix, so it never half-deploys.
+
+Cloud Functions require the **Blaze** plan. Creating the Firebase project, enabling billing and adding the GitHub secrets are the steps only the project owner can perform.
