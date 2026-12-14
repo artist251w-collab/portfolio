@@ -102,6 +102,26 @@ jobs:
             done || true
             exit 1
           }
+      - name: Publish downloadable APKs on a release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: test-latest
+          name: Family Guard test APKs (latest build)
+          prerelease: true
+          body: |
+            Debug-signed test builds of both Family Guard apps.
+
+            **Download:** `owner-debug.apk` for the family member's phone and `lock-debug.apk` for the managed test phone.
+
+            - These are prototype builds with ${{ env.BUILD_CONFIGURATION == 'placeholder' && 'NON-WORKING placeholder Firebase settings. Sign-in, pairing and all cloud features fail.' || 'your Firebase configuration baked in.' }}
+            - Debug builds: not a Play Store release. Uninstall an older build first, because each run signs with a different debug key.
+            - `lock-debug.apk` is a Device Owner kiosk app for a dedicated, factory-reset test phone only.
+            - Read BUILD_APK.md before installing anything.
+          files: |
+            android/owner/build/outputs/apk/debug/owner-debug.apk
+            android/lock/build/outputs/apk/debug/lock-debug.apk
+          fail_on_unmatched_files: false
+          overwrite_files: true
       - name: Label placeholder APKs clearly
         if: env.BUILD_CONFIGURATION == 'placeholder'
         working-directory: android
@@ -135,25 +155,6 @@ jobs:
             echo "2. Install \`owner-debug.apk\` on the family member's own phone and create an owner account (the backend must be deployed for this to work)."
             echo '3. Install `lock-debug.apk` only on a dedicated test phone after reading BUILD_APK.md.'
           } >> "$GITHUB_STEP_SUMMARY"
-      - name: Publish downloadable APKs on a release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: test-latest
-          name: Family Guard test APKs (latest build)
-          prerelease: true
-          body: |
-            Debug-signed test builds of both Family Guard apps.
-
-            **Download:** `owner-debug.apk` for the family member's phone and `lock-debug.apk` for the managed test phone.
-
-            - These are prototype builds with ${{ env.BUILD_CONFIGURATION == 'placeholder' && 'NON-WORKING placeholder Firebase settings. Sign-in, pairing and all cloud features fail.' || 'your Firebase configuration baked in.' }}
-            - Debug builds: not a Play Store release. Uninstall an older build first, because each run signs with a different debug key.
-            - `lock-debug.apk` is a Device Owner kiosk app for a dedicated, factory-reset test phone only.
-            - Read BUILD_APK.md before installing anything.
-          files: |
-            android/owner/build/outputs/apk/debug/owner-debug.apk
-            android/lock/build/outputs/apk/debug/lock-debug.apk
-          fail_on_unmatched_files: false
       - name: Upload debug APKs
         uses: actions/upload-artifact@v4
         with:
