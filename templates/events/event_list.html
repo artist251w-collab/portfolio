@@ -1,0 +1,48 @@
+{% extends 'base.html' %}
+
+{% block title %}Events · Society of Computer Science{% endblock %}
+
+{% block content %}
+<section class="page-hero">
+  <div class="container py-5 text-center">
+    <h1 class="display-5 fw-bold">Events</h1>
+    <p class="lead mb-0 opacity-75">Workshops, hackathons, talks and meetups — come build with us.</p>
+  </div>
+</section>
+
+<section class="container py-5">
+  <h2 class="section-title mb-4">
+    <span class="badge rounded-pill text-bg-primary me-2">Upcoming</span> Save the date
+  </h2>
+
+  {% if upcoming %}
+    <div class="row g-4">
+      {% for event in upcoming %}
+        <div class="col-md-6 col-lg-4">{% include 'includes/event_card.html' %}</div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="alert alert-info" role="alert">
+      No upcoming events right now — check back soon or
+      <a href="{% url 'contact:contact' %}" class="alert-link">contact us</a> to co-host one!
+    </div>
+  {% endif %}
+</section>
+
+<section class="bg-white py-5 border-top border-bottom">
+  <div class="container">
+    <h2 class="section-title mb-4">
+      <span class="badge rounded-pill text-bg-secondary me-2">Past</span> Highlights
+    </h2>
+    {% if past %}
+      <div class="row g-4">
+        {% for event in past %}
+          <div class="col-md-6 col-lg-4">{% include 'includes/event_card.html' %}</div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="text-muted">No past events recorded yet.</p>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

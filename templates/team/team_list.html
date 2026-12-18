@@ -1,0 +1,64 @@
+{% extends 'base.html' %}
+
+{% block title %}Team · Society of Computer Science{% endblock %}
+
+{% block content %}
+<section class="page-hero">
+  <div class="container py-5 text-center">
+    <h1 class="display-5 fw-bold">Meet the Team</h1>
+    <p class="lead mb-0 opacity-75">The people who keep {{ SITE.short_name }} running.</p>
+  </div>
+</section>
+
+<section class="container py-5">
+  {% if members %}
+    <div class="row g-4 justify-content-center">
+      {% for member in members %}
+        <div class="col-sm-6 col-lg-3">
+          <div class="card h-100 border-0 shadow-sm rounded-4 text-center team-card">
+            <div class="card-body p-4">
+              <div class="member-photo mx-auto mb-3">
+                {% if member.photo %}
+                  <img src="{{ member.photo.url }}" alt="{{ member.name }}" class="rounded-circle">
+                {% else %}
+                  <div class="member-initials rounded-circle d-flex align-items-center justify-content-center">
+                    {{ member.initials }}
+                  </div>
+                {% endif %}
+              </div>
+              <h2 class="h6 fw-bold mb-1">{{ member.name }}</h2>
+              <div class="badge text-bg-primary mb-2">{{ member.role }}</div>
+              {% if member.bio %}
+                <p class="small text-muted mb-3">{{ member.bio|truncatewords:20 }}</p>
+              {% endif %}
+              <div class="d-flex justify-content-center gap-2">
+                {% if member.email %}
+                  <a href="mailto:{{ member.email }}" class="team-social" aria-label="Email">{{ member.name|slice:":1" }}@</a>
+                {% endif %}
+                {% if member.github_url %}
+                  <a href="{{ member.github_url }}" class="team-social" aria-label="GitHub" target="_blank" rel="noopener">GH</a>
+                {% endif %}
+                {% if member.linkedin_url %}
+                  <a href="{{ member.linkedin_url }}" class="team-social" aria-label="LinkedIn" target="_blank" rel="noopener">in</a>
+                {% endif %}
+              </div>
+            </div>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="alert alert-info text-center">Team roster is being updated — check back soon!</div>
+  {% endif %}
+
+  <div class="text-center mt-5">
+    <div class="card border-0 shadow-sm rounded-4 bg-sky mx-auto" style="max-width: 640px;">
+      <div class="card-body p-4">
+        <h2 class="h5 fw-bold mb-2">Think you belong on this wall?</h2>
+        <p class="text-muted small mb-3">We recruit every semester — drop your name at the next meetup or send us a message.</p>
+        <a href="{% url 'contact:contact' %}" class="btn btn-primary fw-semibold">Get involved →</a>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

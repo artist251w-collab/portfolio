@@ -1,0 +1,48 @@
+{% extends 'base.html' %}
+
+{% block title %}Blog &amp; News · Society of Computer Science{% endblock %}
+
+{% block content %}
+<section class="page-hero">
+  <div class="container py-5 text-center">
+    <h1 class="display-5 fw-bold">Blog &amp; News</h1>
+    <p class="lead mb-0 opacity-75">Recaps, tutorials and announcements from {{ SITE.short_name }}.</p>
+  </div>
+</section>
+
+<section class="container py-5">
+  {% if posts %}
+    <div class="row g-4">
+      {% for post in posts %}
+        <div class="col-md-6 col-lg-4">
+          <article class="card h-100 border-0 shadow-sm rounded-4 blog-card overflow-hidden">
+            {% if post.image %}
+              <a href="{{ post.get_absolute_url }}">
+                <img src="{{ post.image.url }}" class="card-img-top blog-card-img" alt="{{ post.title }}">
+              </a>
+            {% else %}
+              <a href="{{ post.get_absolute_url }}" class="blog-card-placeholder d-flex align-items-center justify-content-center">
+                <span class="fs-1">📝</span>
+              </a>
+            {% endif %}
+            <div class="card-body p-4 d-flex flex-column">
+              <div class="small text-muted mb-2">
+                {{ post.published_at|date:"d M Y" }} · {{ post.author }}
+              </div>
+              <h2 class="h5 fw-bold">
+                <a href="{{ post.get_absolute_url }}" class="text-body text-decoration-none">{{ post.title }}</a>
+              </h2>
+              <p class="small text-muted flex-grow-1">{{ post.excerpt }}</p>
+              <a href="{{ post.get_absolute_url }}" class="small fw-semibold text-primary text-decoration-none">
+                Read article →
+              </a>
+            </div>
+          </article>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="alert alert-info text-center">No posts published yet — check back soon!</div>
+  {% endif %}
+</section>
+{% endblock %}

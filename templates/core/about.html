@@ -1,0 +1,146 @@
+{% extends 'base.html' %}
+
+{% block title %}About · Society of Computer Science{% endblock %}
+
+{% block content %}
+<section class="page-hero">
+  <div class="container py-5 text-center">
+    <h1 class="display-5 fw-bold">About {{ SITE.short_name }}</h1>
+    <p class="lead mb-0 opacity-75">Our mission, our vision, and how we got here.</p>
+  </div>
+</section>
+
+<!-- Mission & Vision -->
+<section class="container py-5">
+  <div class="row g-4">
+    <div class="col-md-6">
+      <div class="card border-0 shadow-sm rounded-4 h-100">
+        <div class="card-body p-4 p-md-5">
+          <div class="badge rounded-pill text-bg-primary mb-3">Mission</div>
+          <h2 class="h4 fw-bold">What we do</h2>
+          <p class="text-muted mb-0">
+            To empower every student to become confident with technology —
+            through hands-on workshops, collaborative projects and a culture
+            where asking "dumb questions" is celebrated. We bridge the gap
+            between syllabus theory and real-world software building.
+          </p>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-6">
+      <div class="card border-0 shadow-sm rounded-4 h-100 bg-sky">
+        <div class="card-body p-4 p-md-5">
+          <div class="badge rounded-pill text-bg-dark mb-3">Vision</div>
+          <h2 class="h4 fw-bold">Where we're headed</h2>
+          <p class="text-muted mb-0">
+            To be the most inclusive computing community on campus — a place
+            where ideas become prototypes, prototypes become products, and
+            every member graduates with a portfolio they're proud of and a
+            network that lasts a lifetime.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- History / timeline -->
+<section class="bg-white border-top border-bottom py-5">
+  <div class="container py-4">
+    <h2 class="section-title">Our history</h2>
+    <div class="timeline mt-4">
+      <div class="timeline-item reveal">
+        <div class="timeline-year">2021</div>
+        <div class="card border-0 shadow-sm rounded-3">
+          <div class="card-body">
+            <h3 class="h6 fw-bold mb-1">The first commit</h3>
+            <p class="small text-muted mb-0">
+              Twelve students gather in a lecture hall after class and
+              officially charter the Society of Computer Science with a
+              single goal: learn by building.
+            </p>
+          </div>
+        </div>
+      </div>
+      <div class="timeline-item reveal">
+        <div class="timeline-year">2022</div>
+        <div class="card border-0 shadow-sm rounded-3">
+          <div class="card-body">
+            <h3 class="h6 fw-bold mb-1">First hackathon</h3>
+            <p class="small text-muted mb-0">
+              36 hours, 18 teams and one very tired coffee machine — our
+              inaugural hackathon becomes an annual tradition.
+            </p>
+          </div>
+        </div>
+      </div>
+      <div class="timeline-item reveal">
+        <div class="timeline-year">2024</div>
+        <div class="card border-0 shadow-sm rounded-3">
+          <div class="card-body">
+            <h3 class="h6 fw-bold mb-1">Open-source push</h3>
+            <p class="small text-muted mb-0">
+              Members contribute to open-source projects during Hacktoberfest
+              and the society publishes its first community-built tools.
+            </p>
+          </div>
+        </div>
+      </div>
+      <div class="timeline-item reveal">
+        <div class="timeline-year">2026</div>
+        <div class="card border-0 shadow-sm rounded-3">
+          <div class="card-body">
+            <h3 class="h6 fw-bold mb-1">Growing fast</h3>
+            <p class="small text-muted mb-0">
+              {{ member_count }}+ active members, a weekly meetup series and a
+              mentorship program pairing seniors with first-years.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Values -->
+<section class="container py-5">
+  <h2 class="section-title">What we value</h2>
+  <div class="row g-4 mt-1">
+    <div class="col-md-4">
+      <div class="card border-0 shadow-sm rounded-4 h-100 value-card">
+        <div class="card-body p-4">
+          <div class="fs-3 mb-2">🌱</div>
+          <h3 class="h6 fw-bold">Beginners welcome</h3>
+          <p class="small text-muted mb-0">Every expert was once a beginner. We meet you where you are.</p>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="card border-0 shadow-sm rounded-4 h-100 value-card">
+        <div class="card-body p-4">
+          <div class="fs-3 mb-2">🛠️</div>
+          <h3 class="h6 fw-bold">Build in public</h3>
+          <p class="small text-muted mb-0">Share early, share often. Demos beat decks every time.</p>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="card border-0 shadow-sm rounded-4 h-100 value-card">
+        <div class="card-body p-4">
+          <div class="fs-3 mb-2">💙</div>
+          <h3 class="h6 fw-bold">People over ego</h3>
+          <p class="small text-muted mb-0">Kind code reviews, honest feedback, zero gatekeeping.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- CTA -->
+<section class="cta-band">
+  <div class="container text-center py-5">
+    <h2 class="display-6 fw-bold text-white mb-3">Want to be part of the story?</h2>
+    <a href="{% url 'contact:contact' %}" class="btn btn-light btn-lg px-5 fw-bold shadow">Join Us</a>
+  </div>
+</section>
+{% endblock %}

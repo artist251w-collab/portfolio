@@ -1,0 +1,117 @@
+{% extends 'base.html' %}
+
+{% block title %}Contact · Society of Computer Science{% endblock %}
+
+{% block content %}
+<section class="page-hero">
+  <div class="container py-5 text-center">
+    <h1 class="display-5 fw-bold">Contact Us</h1>
+    <p class="lead mb-0 opacity-75">Questions, ideas or just want to say hi? We'd love to hear from you.</p>
+  </div>
+</section>
+
+<section class="container py-5">
+  <div class="row g-4">
+    <!-- Contact form -->
+    <div class="col-lg-7">
+      <div class="card border-0 shadow-sm rounded-4">
+        <div class="card-body p-4 p-md-5">
+          <h2 class="h4 fw-bold mb-1">Send us a message</h2>
+          <p class="text-muted small mb-4">All fields are required. We usually reply within 2–3 days.</p>
+
+          <form method="post" novalidate>
+            {% csrf_token %}
+
+            {% if form.non_field_errors %}
+              <div class="alert alert-danger">{{ form.non_field_errors }}</div>
+            {% endif %}
+
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label class="form-label fw-semibold" for="{{ form.name.id_for_label }}">{{ form.name.label }}</label>
+                {{ form.name }}
+                {% if form.name.errors %}<div class="text-danger small mt-1">{{ form.name.errors|striptags }}</div>{% endif %}
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-semibold" for="{{ form.email.id_for_label }}">{{ form.email.label }}</label>
+                {{ form.email }}
+                {% if form.email.errors %}<div class="text-danger small mt-1">{{ form.email.errors|striptags }}</div>{% endif %}
+              </div>
+              <div class="col-12">
+                <label class="form-label fw-semibold" for="{{ form.subject.id_for_label }}">{{ form.subject.label }}</label>
+                {{ form.subject }}
+                {% if form.subject.errors %}<div class="text-danger small mt-1">{{ form.subject.errors|striptags }}</div>{% endif %}
+              </div>
+              <div class="col-12">
+                <label class="form-label fw-semibold" for="{{ form.message.id_for_label }}">{{ form.message.label }}</label>
+                {{ form.message }}
+                {% if form.message.errors %}<div class="text-danger small mt-1">{{ form.message.errors|striptags }}</div>{% endif %}
+              </div>
+              <div class="col-12">
+                <button type="submit" class="btn btn-primary btn-lg px-4 fw-semibold">
+                  Send message →
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- Contact info -->
+    <div class="col-lg-5">
+      <div class="card border-0 shadow-sm rounded-4 bg-sky mb-4">
+        <div class="card-body p-4">
+          <h2 class="h5 fw-bold mb-3">Reach us directly</h2>
+          <ul class="list-unstyled vstack gap-3 mb-0">
+            <li class="d-flex gap-3">
+              <span class="contact-icon">📧</span>
+              <div>
+                <div class="fw-semibold small">Email</div>
+                <a href="mailto:{{ site.email }}" class="text-decoration-none">{{ site.email }}</a>
+              </div>
+            </li>
+            <li class="d-flex gap-3">
+              <span class="contact-icon">📞</span>
+              <div>
+                <div class="fw-semibold small">Phone</div>
+                <a href="tel:{{ site.phone|cut:' ' }}" class="text-decoration-none">{{ site.phone }}</a>
+              </div>
+            </li>
+            <li class="d-flex gap-3">
+              <span class="contact-icon">📍</span>
+              <div>
+                <div class="fw-semibold small">Campus office</div>
+                <span>{{ site.address }}</span>
+              </div>
+            </li>
+            <li class="d-flex gap-3">
+              <span class="contact-icon">🗓</span>
+              <div>
+                <div class="fw-semibold small">Weekly meetup</div>
+                <span>{{ site.meeting_time }}</span>
+              </div>
+            </li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="card border-0 shadow-sm rounded-4">
+        <div class="card-body p-4">
+          <h2 class="h5 fw-bold mb-2">Want to join?</h2>
+          <p class="small text-muted">
+            Membership is open to all students. Fill the form with subject
+            <strong>"Join Us"</strong> and we'll add you to the group chat,
+            newsletter and next orientation session.
+          </p>
+          <div class="d-flex gap-2 flex-wrap">
+            <a href="{{ SITE.social.github }}" class="btn btn-outline-secondary btn-sm" target="_blank" rel="noopener">GitHub</a>
+            <a href="{{ SITE.social.linkedin }}" class="btn btn-outline-secondary btn-sm" target="_blank" rel="noopener">LinkedIn</a>
+            <a href="{{ SITE.social.instagram }}" class="btn btn-outline-secondary btn-sm" target="_blank" rel="noopener">Instagram</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

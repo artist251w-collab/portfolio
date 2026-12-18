@@ -1,0 +1,33 @@
+<article class="card h-100 event-card border-0 shadow-sm rounded-4 overflow-hidden">
+  {% if event.image %}
+    <a href="{{ event.get_absolute_url }}" class="d-block">
+      <img src="{{ event.image.url }}" class="card-img-top event-card-img" alt="{{ event.title }}">
+    </a>
+  {% else %}
+    <a href="{{ event.get_absolute_url }}" class="event-card-placeholder d-flex align-items-center justify-content-center">
+      <span class="display-6 fw-bold text-white-50">&lt;/&gt;</span>
+    </a>
+  {% endif %}
+
+  <div class="card-body p-4 d-flex flex-column">
+    <div class="d-flex align-items-center gap-3 mb-3">
+      <div class="date-badge text-center rounded-3 p-2">
+        <span class="d-block fw-bold fs-4 lh-1">{{ event.date|date:"d" }}</span>
+        <span class="d-block small text-uppercase">{{ event.date|date:"M" }}</span>
+      </div>
+      <div>
+        <span class="badge {% if event.is_upcoming %}text-bg-success{% else %}text-bg-secondary{% endif %}">
+          {% if event.is_upcoming %}Upcoming{% else %}Past{% endif %}
+        </span>
+        <div class="small text-muted mt-1">{{ event.date|date:"Y · g:i A" }}</div>
+      </div>
+    </div>
+
+    <h3 class="h5 fw-bold mb-2">
+      <a href="{{ event.get_absolute_url }}" class="text-body text-decoration-none stretched-link-title">{{ event.title }}</a>
+    </h3>
+    <p class="text-muted small mb-3">📍 {{ event.venue }}</p>
+    <p class="small mb-3 flex-grow-1">{{ event.description|truncatewords:24 }}</p>
+    <a href="{{ event.get_absolute_url }}" class="btn btn-outline-primary btn-sm align-self-start fw-semibold">Details →</a>
+  </div>
+</article>

@@ -1,0 +1,62 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ post.title }} · Blog · SoCS{% endblock %}
+
+{% block content %}
+<article>
+  <div class="page-hero">
+    <div class="container py-5">
+      <nav aria-label="breadcrumb">
+        <ol class="breadcrumb justify-content-center mb-3">
+          <li class="breadcrumb-item"><a href="{% url 'core:home' %}" class="text-white-50">Home</a></li>
+          <li class="breadcrumb-item"><a href="{% url 'blog:list' %}" class="text-white-50">Blog</a></li>
+          <li class="breadcrumb-item active text-white" aria-current="page">{{ post.title }}</li>
+        </ol>
+      </nav>
+      <div class="text-center">
+        <div class="text-white-75 small mb-2">
+          {{ post.published_at|date:"d F Y" }} · {{ post.author }}
+        </div>
+        <h1 class="display-6 fw-bold text-white mx-auto" style="max-width: 800px;">{{ post.title }}</h1>
+      </div>
+    </div>
+  </div>
+
+  <div class="container py-5">
+    <div class="row g-5">
+      <div class="col-lg-8">
+        {% if post.image %}
+          <img src="{{ post.image.url }}" alt="{{ post.title }}" class="img-fluid rounded-4 shadow-sm mb-4 w-100">
+        {% endif %}
+        <div class="post-body fs-5">
+          {{ post.content|linebreaks }}
+        </div>
+      </div>
+
+      <aside class="col-lg-4">
+        <div class="card border-0 shadow-sm rounded-4 sticky-lg-top" style="top: 90px;">
+          <div class="card-body p-4">
+            <h2 class="h6 fw-bold mb-3">More stories</h2>
+            {% if recent %}
+              <div class="vstack gap-3">
+                {% for item in recent %}
+                  <a href="{{ item.get_absolute_url }}" class="text-decoration-none">
+                    <div class="fw-semibold small">{{ item.title }}</div>
+                    <div class="text-muted" style="font-size: .78rem;">{{ item.published_at|date:"d M Y" }}</div>
+                  </a>
+                  {% if not forloop.last %}<hr class="my-1">{% endif %}
+                {% endfor %}
+              </div>
+            {% else %}
+              <p class="small text-muted mb-0">You're all caught up! 🎉</p>
+            {% endif %}
+            <a href="{% url 'blog:list' %}" class="btn btn-outline-primary btn-sm w-100 mt-3 fw-semibold">
+              ← All posts
+            </a>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+</article>
+{% endblock %}

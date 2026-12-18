@@ -1,0 +1,28 @@
+{% load static %}
+<nav class="navbar navbar-expand-lg site-navbar sticky-top" id="siteNavbar">
+  <div class="container">
+    <a class="navbar-brand d-flex align-items-center gap-2 fw-bold" href="{% url 'core:home' %}">
+      <img src="{% static 'images/logo.svg' %}" alt="{{ SITE.short_name }} logo" width="36" height="36" class="brand-logo">
+      <span class="brand-text">{{ SITE.short_name }}<span class="brand-sub d-none d-sm-inline"> · {{ SITE.name }}</span></span>
+    </a>
+
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav"
+            aria-controls="mainNav" aria-expanded="false" aria-label="Toggle navigation">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+
+    <div class="collapse navbar-collapse" id="mainNav">
+      <ul class="navbar-nav ms-auto align-items-lg-center gap-lg-1">
+        <li class="nav-item"><a class="nav-link{% if request.resolver_match.url_name == 'home' %} active{% endif %}" href="{% url 'core:home' %}">Home</a></li>
+        <li class="nav-item"><a class="nav-link{% if request.resolver_match.url_name == 'about' %} active{% endif %}" href="{% url 'core:about' %}">About</a></li>
+        <li class="nav-item"><a class="nav-link{% if request.resolver_match.app_name == 'events' %} active{% endif %}" href="{% url 'events:list' %}">Events</a></li>
+        <li class="nav-item"><a class="nav-link{% if request.resolver_match.app_name == 'team' %} active{% endif %}" href="{% url 'team:list' %}">Team</a></li>
+        <li class="nav-item"><a class="nav-link{% if request.resolver_match.app_name == 'blog' %} active{% endif %}" href="{% url 'blog:list' %}">Blog</a></li>
+        <li class="nav-item"><a class="nav-link{% if request.resolver_match.app_name == 'contact' %} active{% endif %}" href="{% url 'contact:contact' %}">Contact</a></li>
+        <li class="nav-item ms-lg-2">
+          <a href="{% url 'contact:contact' %}" class="btn btn-primary btn-sm px-3 fw-semibold">Join Us</a>
+        </li>
+      </ul>
+    </div>
+  </div>
+</nav>

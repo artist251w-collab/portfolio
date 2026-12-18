@@ -1,0 +1,12 @@
+{% extends 'base.html' %}
+
+{% block title %}Server error · SoCS{% endblock %}
+
+{% block content %}
+<section class="container py-5 text-center" style="min-height: 50vh;">
+  <div class="display-1 fw-bold text-primary">500</div>
+  <h1 class="h3 fw-bold mb-2">Something crashed — and not in a fun way</h1>
+  <p class="text-muted mb-4">Our team has been notified. Please try again shortly.</p>
+  <a href="{% url 'core:home' %}" class="btn btn-primary fw-semibold">← Back to home</a>
+</section>
+{% endblock %}
